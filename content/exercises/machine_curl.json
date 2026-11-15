@@ -2,7 +2,7 @@
  "type": "exercise",
  "schema": 1,
  "id": "machine_curl",
- "version": 4,
+ "version": 5,
  "name": "Machine biceps curl",
  "short": "Biceps curl",
  "equipment": "Biceps curl machine (preacher pad)",
@@ -26,7 +26,7 @@
   "Lower until your arms are nearly straight, under control. Don't let the weight stack touch down.",
   "Curl as far as you can without moving your torso."
  ],
- "safety": "Safe to take close to failure.",
+ "safety": "Safe to take close to failure. Keep your shoulders down and your head and neck still; end the set when finishing a rep would take a shrug, a heave or a strained neck.",
  "refs": [
   {
    "title": "ACE: Seated biceps curl",

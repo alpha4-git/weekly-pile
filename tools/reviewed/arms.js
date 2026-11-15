@@ -4,7 +4,8 @@
 const SL = s => ({ title: 'StrengthLog: ' + s[0], url: 'https://www.strengthlog.com/' + s[1] + '/' });
 const TYPES = SL(['Types of dumbbell curls', 'different-types-of-dumbbell-curls']);
 const LONG = SL(['Long-head triceps exercises', 'long-head-triceps-exercises']);
-const CURL = 'Upper arms stay at your sides (or drift slightly forward); if you have to swing, the weight is too heavy. Keep your wrists straight.';
+const NECK = 'Keep your shoulders down and your head and neck still; end the set when finishing a rep would take a shrug, a heave or a strained neck.';
+const CURL = 'Upper arms stay at your sides (or drift slightly forward); if you have to swing, the weight is too heavy. Keep your wrists straight. ' + NECK;
 const STD = 'Standard curl', BEHIND = 'Arm behind body', FRONT = 'Arm in front (preacher)', NEUTRAL = 'Neutral grip · brachialis', REV = 'Reverse grip · forearms';
 const EXT = 'Keep your elbows the same width apart throughout; letting them flare out is stressful for the shoulder. Heavy, low-rep sets are often uncomfortable here, so stay around 8–15 reps.';
 module.exports = [
@@ -19,7 +20,7 @@ module.exports = [
     id: 'EZ-Bar_Curl', name: 'EZ-bar curl', short: 'EZ curl', variant: STD,
     credit: { biceps: 1 }, lo: 8, hi: 12, rest: 90, level: 'beginner',
     cues: ['Grip the EZ bar underhand on the angled parts, feet about hip-width, core braced.', 'Curl the bar toward your chest with your elbows close to your body; pause briefly at the top.', 'Lower slowly to the start.'],
-    safety: 'Don\'t let your elbows drift forward. If you have to swing, the weight is too heavy. Keep your wrists straight. The angled grip can be kinder to the wrists and elbows.', ref: SL(['EZ curl', 'ez-curl']),
+    safety: 'Don\'t let your elbows drift forward. If you have to swing, the weight is too heavy. Keep your wrists straight. The angled grip can be kinder to the wrists and elbows.' + ' ' + NECK, ref: SL(['EZ curl', 'ez-curl']),
   },
   {
     id: 'Dumbbell_Bicep_Curl', name: 'Dumbbell curl', short: 'DB curl', variant: STD,
@@ -49,33 +50,33 @@ module.exports = [
     id: 'Incline_Dumbbell_Curl', name: 'Incline dumbbell curl', short: 'Incline curl', variant: BEHIND,
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 90, level: 'beginner',
     cues: ['Set a bench to 45–60° and sit back with the dumbbells hanging straight down at your sides, palms forward.', 'Keep your shoulders down and back against the bench; don\'t bring them forward as you curl.', 'Keep your upper arms still and curl the dumbbells up, moving only your forearms.', 'Lower back to the start.'],
-    safety: 'Expect incline curls to feel much heavier than standing curls; start lighter. The photos curl one arm at a time.',
+    safety: 'Expect incline curls to feel much heavier than standing curls; start lighter. The photos curl one arm at a time.' + ' ' + NECK,
     ref: TYPES,
   },
   {
     id: 'Drag_Curl', name: 'Drag curl', short: 'Drag curl', variant: BEHIND,
     credit: { biceps: 1 }, lo: 8, hi: 12, rest: 90, level: 'intermediate',
     cues: ['Hold a barbell underhand at shoulder-width, feet shoulder-width.', 'Drive your elbows back so the bar drags up along your body.', 'Stop at upper-chest height with your forearms about level with the floor.', 'Lower slowly along the same path.'],
-    safety: 'Shoulders stay down and torso still; the bar never swings out in front.', ref: SL(['Drag curl', 'drag-curl']),
+    safety: 'Shoulders stay down and torso still; the bar never swings out in front.' + ' ' + NECK, ref: SL(['Drag curl', 'drag-curl']),
   },
   {
     id: 'Preacher_Curl', name: 'Barbell preacher curl', short: 'Preacher curl', variant: FRONT,
     credit: { biceps: 1 }, lo: 8, hi: 15, rest: 90, level: 'beginner',
     cues: ['Set the pad so its top sits under your armpits with your arms resting on it; feet flat.', 'Grip the bar (or EZ bar) underhand and curl it up.', 'Lower under control as far as is comfortable.', 'Keep your upper arms on the pad and your body still.'],
-    safety: 'Keep the wrists straight. If full extension at the bottom feels uncomfortable, reverse a little earlier; never let the bar drop into the bottom.',
+    safety: 'Keep the wrists straight. If full extension at the bottom feels uncomfortable, reverse a little earlier; never let the bar drop into the bottom.' + ' ' + NECK,
     ref: SL(['Barbell preacher curl', 'barbell-preacher-curl']),
   },
   {
     id: 'One_Arm_Dumbbell_Preacher_Curl', name: 'One-arm dumbbell preacher curl', short: '1-arm preacher curl', variant: FRONT, perSide: true,
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
     cues: ['Rest the back of your upper arm on the preacher pad, dumbbell in hand, palm up.', 'Curl the dumbbell up; the upper arm stays on the pad.', 'Lower slowly to a comfortable full stretch. Finish the reps, then switch arms.'],
-    safety: 'Use a light weight and control the bottom; don\'t let the elbow snap straight. One set = both arms.', ref: TYPES,
+    safety: 'Use a light weight and control the bottom; don\'t let the elbow snap straight. One set = both arms.' + ' ' + NECK, ref: TYPES,
   },
   {
     id: 'Concentration_Curls', name: 'Concentration curl', short: 'Concentration curl', variant: FRONT, perSide: true,
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
     cues: ['Sit on a bench, lean forward, and brace the back of your elbow against the inside of your thigh.', 'Curl the dumbbell up toward your shoulder; only the elbow moves.', 'Lower under control. Finish the reps, then switch arms.'],
-    safety: 'Hard to cheat on, so keep the weight modest. One set = both arms.', ref: SL(['Concentration curl', 'concentration-curl']),
+    safety: 'Hard to cheat on, so keep the weight modest. One set = both arms.' + ' ' + NECK, ref: SL(['Concentration curl', 'concentration-curl']),
   },
   {
     id: 'Standing_Biceps_Cable_Curl', name: 'Cable curl', short: 'Cable curl', variant: STD,
@@ -87,19 +88,19 @@ module.exports = [
     id: 'Reverse_Barbell_Curl', name: 'Reverse barbell curl', short: 'Reverse curl', variant: REV,
     credit: { biceps: 1, forearms: 0.5 }, lo: 10, hi: 15, rest: 90, level: 'beginner',
     cues: ['Grip the bar overhand (palms down) about shoulder-width.', 'Curl it up by bending your elbows; upper arms at your sides.', 'Lower under control, keeping tension at the bottom.'],
-    safety: 'You\'ll use much less weight than a normal curl. Keep the wrists straight.', ref: SL(['Reverse barbell curl', 'reverse-barbell-curl']),
+    safety: 'You\'ll use much less weight than a normal curl. Keep the wrists straight.' + ' ' + NECK, ref: SL(['Reverse barbell curl', 'reverse-barbell-curl']),
   },
   {
     id: 'Standing_Dumbbell_Reverse_Curl', name: 'Reverse dumbbell curl', short: 'Reverse DB curl', variant: REV,
     credit: { biceps: 1, forearms: 0.5 }, lo: 10, hi: 15, rest: 90, level: 'beginner',
     cues: ['Hold the dumbbells at your sides with palms facing back/down.', 'Curl them up keeping that grip, elbows at your sides.', 'Lower under control.'],
-    safety: 'Don\'t let the elbows drift back to cheat the weight up.', ref: SL(['Reverse dumbbell curl', 'reverse-dumbbell-curl']),
+    safety: 'Don\'t let the elbows drift back to cheat the weight up.' + ' ' + NECK, ref: SL(['Reverse dumbbell curl', 'reverse-dumbbell-curl']),
   },
   {
     id: 'Zottman_Curl', name: 'Zottman curl', short: 'Zottman curl', variant: REV,
     credit: { biceps: 1, forearms: 0.5 }, lo: 8, hi: 12, rest: 90, level: 'intermediate',
     cues: ['Curl the dumbbells up with palms facing up.', 'At the top, turn your palms to face down.', 'Lower slowly with palms down, then turn them back up at the bottom.'],
-    safety: 'Pick a weight you can lower slowly palms-down; that\'s the weak part of the rep.', ref: SL(['Zottman curl', 'zottman-curl']),
+    safety: 'Pick a weight you can lower slowly palms-down; that\'s the weak part of the rep.' + ' ' + NECK, ref: SL(['Zottman curl', 'zottman-curl']),
   },
   // ---------------------------------------------------------------- triceps
   {
@@ -172,14 +173,14 @@ module.exports = [
     id: 'Seated_Dumbbell_Curl', name: 'Seated dumbbell curl', short: 'Seated DB curl', variant: STD,
     credit: { biceps: 1 }, lo: 8, hi: 12, rest: 90, level: 'beginner',
     cues: ['Sit on the end of a flat bench, a dumbbell in each hand at arm\'s length, palms facing forward, elbows close to your body.', 'Curl the dumbbells up with control by bending your elbows.', 'Lower them back to the start.'],
-    safety: 'The reference describes the standing curl; seated, the arms move the same way. ' + 'Keep your elbows from drifting forward or back, and keep your wrists straight. If you start to swing, use less weight.',
+    safety: 'The reference describes the standing curl; seated, the arms move the same way. ' + 'Keep your elbows from drifting forward or back, and keep your wrists straight. If you start to swing, use less weight.' + ' ' + NECK,
     ref: SL(['Dumbbell curl', 'dumbbell-curl']),
   },
   {
     id: 'Two-Arm_Dumbbell_Preacher_Curl', name: 'Dumbbell preacher curl (two arms)', short: 'DB preacher curl', variant: FRONT,
     credit: { biceps: 1 }, lo: 8, hi: 12, rest: 90, level: 'beginner',
     cues: ['Use a preacher bench (or a bench backrest tilted back slightly) and rest your upper arms on the pad, a dumbbell in each hand.', 'Lower the dumbbells as far as you can with control.', 'Curl them back up to the start.'],
-    safety: 'If full extension feels uncomfortable at the bottom, reverse a little earlier.',
+    safety: 'If full extension feels uncomfortable at the bottom, reverse a little earlier.' + ' ' + NECK,
     ref: SL(['Dumbbell preacher curl', 'dumbbell-preacher-curl']),
   },
   {
@@ -192,13 +193,13 @@ module.exports = [
     id: 'Lying_Cable_Curl', name: 'Lying cable curl (floor)', short: 'Lying cable curl', variant: STD,
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
     cues: ['Attach a straight bar to the low pulley and lie on the floor, head away from the machine.', 'Grip the bar underhand, arms straight along the floor.', 'Keep your upper arms still and curl the bar toward your shoulders; pause briefly.', 'Return slowly to the start.'],
-    safety: 'Upper arms stay still on the floor; only the elbows bend.', ref: SL(['Lying bicep cable curl on floor', 'lying-bicep-cable-curl-on-floor']),
+    safety: 'Upper arms stay still on the floor; only the elbows bend.' + ' ' + NECK, ref: SL(['Lying bicep cable curl on floor', 'lying-bicep-cable-curl-on-floor']),
   },
   {
     id: 'Lying_Close-Grip_Bar_Curl_On_High_Pulley', name: 'Lying cable curl (bench, high pulley)', short: 'Lying high-cable curl', variant: 'Arm overhead',
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
     cues: ['Put a bench in front of a high pulley with a straight bar. Lie on it with your head at the end nearest the machine.', 'Grip the bar underhand, arms straight toward the pulley.', 'Keep your upper arms still and curl the bar toward your head; pause briefly.', 'Return slowly to straight arms.'],
-    safety: 'Upper arms stay still; only the elbows bend.', ref: SL(['Lying bicep cable curl on bench', 'lying-bicep-cable-curl-on-bench']),
+    safety: 'Upper arms stay still; only the elbows bend.' + ' ' + NECK, ref: SL(['Lying bicep cable curl on bench', 'lying-bicep-cable-curl-on-bench']),
   },
   {
     id: 'Machine_Triceps_Extension', name: 'Machine overhead triceps extension', short: 'Machine OH extension', variant: 'Overhead · long head',
@@ -216,13 +217,13 @@ module.exports = [
     id: 'Dumbbell_Prone_Incline_Curl', name: 'Spider curl', short: 'Spider curl', variant: FRONT, swap: true,
     credit: { biceps: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
     cues: ['Lie with your chest and stomach on a 45° bench, a dumbbell in each hand, underhand grip, upper arms hanging vertical.', 'Curl the dumbbells up with control.', 'Don\'t let your upper arms move back or forward.', 'Lower back to the start, keeping tension at the bottom.'],
-    safety: 'Expect to use light dumbbells.', ref: SL(['Spider curl', 'spider-curl']),
+    safety: 'Expect to use light dumbbells.' + ' ' + NECK, ref: SL(['Spider curl', 'spider-curl']),
   },
   {
     id: 'Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench', name: 'One-arm preacher curl over a bench', short: '1-arm bench preacher', variant: FRONT, perSide: true,
     credit: { biceps: 1 }, lo: 8, hi: 12, rest: 60, level: 'beginner',
     cues: ['Tilt a bench backrest back slightly. Stand behind it with a dumbbell and rest your upper arm on the backrest.', 'Lower the dumbbell as far as you can with control.', 'Curl it back up. Finish the reps, then switch arms.'],
-    safety: 'If full extension feels uncomfortable, reverse a little earlier. One set = both arms.', ref: SL(['Dumbbell preacher curl', 'dumbbell-preacher-curl']),
+    safety: 'If full extension feels uncomfortable, reverse a little earlier. One set = both arms.' + ' ' + NECK, ref: SL(['Dumbbell preacher curl', 'dumbbell-preacher-curl']),
   },
   {
     id: 'Standing_Low-Pulley_One-Arm_Triceps_Extension', name: 'One-arm overhead cable triceps extension', short: '1-arm OH cable ext', variant: 'Overhead · long head', perSide: true,
