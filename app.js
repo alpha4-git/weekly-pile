@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.3.12';
+const APP_VERSION = '1.4.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -287,9 +287,29 @@ const changed = () => { S.est = null; S.rank = null; S.prio = null; };
 const OVER = 0.15, TIRED = 0.6, CAP = 6, FAT_TAU = 18 * 36e5;
 const effOf = (L, D, p) => p > 0 ? Math.min(L, D / p) : L;
 const STEADY = new Set(['machine', 'cable']);
+// Parts of a muscle that need different exercises. Each part gets a share of the muscle's full sets; the exercise page for the
+// muscle suggests the part furthest below its share (see nextRegion). Parts are matched by the exercise's `variant` label.
+// Evidence: incline press grew the upper chest more than flat (Chaves 2020); leg extensions grew the rectus femoris and squats
+// didn't (J Sports Sci 2021); incline curls favoured the biceps and preacher curls the brachialis and brachioradialis
+// (Kobayashi 2026); the short head of biceps femoris only crosses the knee, so only knee curls train it; vertical pulls and rows
+// load the lats and the mid-back differently. Not split: triceps (overhead extensions grew every head more than pushdowns,
+// Maeo) and calves (standing raises grew the calves far more than seated, and the soleus barely grew with either, Kinoshita 2023).
+const REGIONS = {
+  chest: [{ k: 'mid', name: 'Mid & lower chest', share: 1 / 2, v: ['Flat press', 'Fly', 'Push-up', 'Dip', 'Pullover', 'Decline press · lower chest', 'High-to-low fly · lower chest'] },
+          { k: 'upper', name: 'Upper chest', share: 1 / 2, v: ['Incline press · upper chest', 'Incline fly · upper chest', 'Low-to-high fly · upper chest'] }],
+  back: [{ k: 'lats', name: 'Lats', share: 1 / 2, v: ['Vertical pull · lats', 'Straight-arm · lats only'] },
+         { k: 'mid', name: 'Mid-back', share: 1 / 2, v: ['Row · mid back'] }],
+  biceps: [{ k: 'bic', name: 'Biceps', share: 1 / 2, v: ['Standard curl', 'Arm behind body', 'Arm overhead'] },
+           { k: 'brach', name: 'Brachialis', share: 1 / 2, v: ['Arm in front (preacher)', 'Neutral grip · brachialis', 'Reverse grip · forearms'] }],
+  quads: [{ k: 'squat', name: 'Squat-type', share: 2 / 3, v: ['Squat', 'Front-loaded squat', 'Machine squat', 'Single-leg', 'Wide stance · adductors'] },
+          { k: 'rf', name: 'Leg extension', share: 1 / 3, v: ['Leg extension · rectus femoris'] }],
+  hams: [{ k: 'curl', name: 'Knee curl', share: 1 / 2, v: ['Knee curl', 'Nordic', 'Glute-ham raise'] },
+         { k: 'hinge', name: 'Hip hinge', share: 1 / 2, v: ['Hip hinge', 'Single-leg hinge'] }],
+};
+const regionOf = (e, m) => { const P = REGIONS[m]; if (!P || !(e.credit[m] >= 1)) return null; const p = P.find(p => p.v.includes(e.variant)); return p ? p.k : null; };
 function muscleState(now = Date.now()) {
   const st = {};
-  for (const [k] of muscleList()) st[k] = { tot: 0, dir: 0, fat: 0 };
+  for (const [k] of muscleList()) st[k] = { tot: 0, dir: 0, fat: 0, reg: REGIONS[k] ? {} : null };
   let first = now;
   for (const l of S.logs) if (l.t <= now) { first = l.t; break; }
   const span = Math.max(7, Math.min(30, (now - first) / DAY)), from = now - span * DAY;
@@ -301,12 +321,13 @@ function muscleState(now = Date.now()) {
     const decay = Math.exp(-(now - l.t) / FAT_TAU);
     for (const [m, c] of Object.entries(e.credit)) {
       const s = st[m]; if (!s) continue;
-      s.tot += c; if (c >= 1) s.dir += 1; s.fat += c * decay;
+      s.tot += c; s.fat += c * decay;
+      if (c >= 1) { s.dir += 1; const r = s.reg && regionOf(e, m); if (r) s.reg[r] = (s.reg[r] || 0) + 1; }
     }
   }
   for (const [k, s] of Object.entries(st)) {
     const T = targetWeek(k), p = focusShare(k);
-    s.T = T; s.p = p; s.k = 7 / span; s.avg = s.tot * s.k; s.avgDir = s.dir * s.k;
+    s.T = T; s.p = p; s.span = span; s.k = 7 / span; s.avg = s.tot * s.k; s.avgDir = s.dir * s.k;
     s.eff = effOf(s.avg, s.avgDir, p);
     s.short = s.avg > s.eff + 1e-9;       // focused share below the minimum
     s.R = clamp(1 - Math.pow(s.fat / CAP, 3), 0, 1);
@@ -718,18 +739,38 @@ async function deleteEditing() {
 const TOP = 10;
 const primaryOf = e => Object.keys(e.credit).filter(m => e.credit[m] >= 1);
 const altKey = (e, m) => e.variant || Object.keys(e.credit).filter(k => k !== m && e.credit[k] < 1).sort().join('+') || 'only';
+// For a muscle split into parts: the part to suggest next. Stay on the part you're in the middle of (a full set for this muscle
+// logged today in the last 6 hours), so a session keeps one exercise; otherwise the part furthest below its share of the
+// muscle's full sets in the 30-day window. Equal gaps go to the better-ranked exercise. Parts with nothing in the pool are skipped.
+function nextRegion(m, s, opts, now = Date.now()) {
+  const P = REGIONS[m]; if (!P || !s || !s.reg || !opts.length) return null;
+  const has = k => opts.some(o => regionOf(o.e, m) === k), t0 = new Date(now).setHours(0, 0, 0, 0);
+  for (let i = S.logs.length - 1; i >= 0; i--) {
+    const l = S.logs[i]; if (l.t > now) continue; if (l.t < t0 || now - l.t >= 6 * 36e5) break;
+    const e = S.ex.get(l.ex), r = e && regionOf(e, m);
+    if (r) { if (has(r)) return { k: r, keep: true }; break; }
+  }
+  const total = P.reduce((a, p) => a + (s.reg[p.k] || 0), 0), gap = {};
+  for (const p of P) if (has(p.k)) gap[p.k] = p.share * total - (s.reg[p.k] || 0);
+  const max = Math.max(...Object.values(gap));
+  const first = opts.find(o => { const r = regionOf(o.e, m); return r && gap[r] > max - 1e-9; });
+  return first ? { k: regionOf(first.e, m), keep: false } : null;
+}
 function muscleSlot(m, R, used) {
   const s = R.st[m];
+  const free = r => !used || !used.has(r.e.id);
   const opts = R.all.filter(r => r.e.credit[m] >= 1);
   const pickId = S.picks[m], pickEx = pickId && S.ex.get(pickId);
   let ex = pickEx && inPool(pickEx) && pickEx.credit[m] >= 1 ? pickEx : null;
-  if (!ex) { const r = opts.find(r => !used || !used.has(r.e.id)) || opts[0]; ex = r ? r.e : null; }
+  const nr = nextRegion(m, s, opts.filter(free));
+  if (!ex) { const r = (nr && opts.find(o => free(o) && regionOf(o.e, m) === nr.k)) || opts.find(free) || opts[0]; ex = r ? r.e : null; }
   if (!ex) return null;
   // alternatives: a different emphasis each (or different other muscles), best scored first
   const seen = new Set([altKey(ex, m)]), alts = [];
   for (const r of opts) { if (alts.length >= 3) break; if (r.e.id === ex.id || seen.has(altKey(r.e, m))) continue; seen.add(altKey(r.e, m)); alts.push(r.e); }
   for (const r of opts) { if (alts.length >= 3) break; if (r.e.id !== ex.id && !alts.includes(r.e) && !alts.some(x => x.equip === r.e.equip && altKey(x, m) === altKey(r.e, m))) alts.push(r.e); }
-  return { m, s, ex, alts, v: s ? creditValue(s, 1) : 0 };
+  const parts = REGIONS[m] && s && s.reg ? { list: REGIONS[m].map(p => ({ k: p.k, name: p.name, n: s.reg[p.k] || 0, share: p.share })), cur: regionOf(ex, m), span: Math.round(s.span) } : null;
+  return { m, s, ex, alts, parts, v: s ? creditValue(s, 1) : 0 };
 }
 function priorities() {
   const R = getRank(), list = [];
@@ -829,6 +870,12 @@ function prefetchPhotos(exs) {
   if (navigator.onLine === false) return;
   for (const e of exs) for (const p of e.images || []) if (!prefetched.has(p)) { prefetched.add(p); const im = new Image(); im.crossOrigin = 'anonymous'; im.src = imgURL(p); }
 }
+// "Parts: Upper chest 4 · Mid & lower chest 9" (full sets in the window), with the part this exercise trains in bold
+function partsHTML(p) {
+  if (!p) return '';
+  const items = p.list.map(x => `<span${x.k === p.cur ? ' class="on"' : ''}>${esc(x.name)} <b class="num">${x.n}</b></span>`).join('<i>·</i>');
+  return `<span class="parts muted"><span class="k">Parts</span>${items}<span class="pw">full sets, last ${p.span} days · target ${p.list.map(x => Math.round(x.share * 100) + '%').join(' / ')}</span></span>`;
+}
 function renderDetail(slot, anim) {
   const page = $('#page'), e = slot.ex, it = itFor(e), m = slot.m;
   const R = getRank(), st = R.st;
@@ -873,7 +920,7 @@ function renderDetail(slot, anim) {
   }).join('');
   page.innerHTML = `
     <article class="card">
-      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span></div>
+      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
         <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>

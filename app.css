@@ -299,6 +299,12 @@ figure.photos>div.off::after{content:attr(data-msg);position:absolute;inset:0;di
 .slot .sl{font-size:11.5px;color:var(--acc);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 .slot .sm2{font:700 26px/1.05 var(--f-display);text-transform:uppercase;letter-spacing:.01em}
 .slot .sw{font-size:12.5px}
+.slot .parts{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:12.5px;margin-top:3px}
+.slot .parts .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-right:2px}
+.slot .parts .on{color:var(--ink);font-weight:600}
+.slot .parts b{font-weight:700}
+.slot .parts i{font-style:normal;opacity:.6}
+.slot .parts .pw{flex-basis:100%;font-size:11.5px;opacity:.85}
 .btn.quiet{font-size:13px;padding:7px 11px;color:var(--muted);font-weight:500}
 ol.cues li{font-size:14px}
 

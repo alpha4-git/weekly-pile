@@ -45,6 +45,25 @@ Priorities are muscles, ranked by the value of one more full set. Each priority 
 full set (so compounds win while their other muscles also need work) and up to three alternatives with a different emphasis (`variant`).
 Ties between exercises that do the same work go to your original 16, then common staples, then beginner-level and machine/cable options.
 
+### Parts of a muscle
+
+Five muscles are split into parts that need different exercises. Each part gets a share of the muscle's full sets, and the muscle's page
+suggests the part furthest below its share over the 30-day window. It stays on the part you're in the middle of (a full set for that
+muscle logged today in the last 6 hours), so each session keeps one exercise and the parts alternate between sessions. The page shows
+the count for each part. Picking an alternative still overrides it for the day.
+
+| Muscle | Parts (share) | Why |
+|---|---|---|
+| Chest | Mid & lower (50%) · Upper (50%) | Incline press grew the upper chest more than flat press (Chaves 2020) |
+| Back | Lats (50%) · Mid-back (50%) | Vertical pulls and rows load the lats and the mid-back differently |
+| Biceps | Biceps (50%) · Brachialis (50%) | Incline curls favoured the biceps; preacher curls the brachialis and brachioradialis (Kobayashi 2026) |
+| Quads | Squat-type (⅔) · Leg extension (⅓) | Leg extensions grew the rectus femoris; squats didn't (J Sports Sci 2021) |
+| Hamstrings | Knee curl (50%) · Hip hinge (50%) | The short head of biceps femoris only crosses the knee, so only knee curls train it |
+
+Not split: triceps (overhead extensions grew every head more than pushdowns, Maeo) and calves (standing raises grew the calves far
+more than seated, and the soleus barely grew with either, Kinoshita 2023). Exercises are matched to parts by their `variant` label.
+The shares are a starting design choice, not measured optima.
+
 The result: compounds come first while several of their muscles are behind. Once the big muscles are covered, the remaining gaps and
 focus minimums belong to small muscles, so their isolation exercises rise to the top.
 
@@ -57,7 +76,7 @@ manifest.webmanifest, icons/    home-screen install
 content/index.json              list of exercise files, the plan file and the library bundle (with versions)
 content/plan.json               muscles, default monthly targets and focus minimums
 content/exercises/<id>.json     the 16 hand-reviewed exercises (cues, credit, references, figure)
-content/library.json            154 more exercises from the free-exercise-db, each reviewed by hand (photos from the database)
+content/library.json            218 more exercises from the free-exercise-db, each reviewed by hand (photos from the database)
 tools/build-content.js          builds the original 16 exercises, plan.json and index.json
 tools/reviewed/*.js             the reviews: cues, safety notes, muscle credit, emphasis, reps, rest and reference link per exercise
 tools/import-fedb.js            builds content/library.json from the reviewed entries only
