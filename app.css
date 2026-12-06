@@ -370,3 +370,10 @@ ol.cues li{font-size:14px}
 .jrow input{accent-color:var(--acc);width:20px;height:20px;margin:0}
 .jrow .tm{color:var(--muted);font-size:12.5px}
 .jrow .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 1.6: today's muscle group */
+.sess{margin:0 0 10px}
+.sess .seg{display:flex;width:100%;background:var(--card)}
+.sess .seg button{flex:1;padding:8px 4px;font-size:14px;line-height:1.15}
+.sess .seg button+button{border-left:1px solid var(--line)}
+.sess .seg button small{display:block;font-size:11px;font-weight:500;opacity:.85}
+.sess p{margin:5px 2px 0}

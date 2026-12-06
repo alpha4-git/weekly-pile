@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -245,6 +245,7 @@ async function loadAll() {
   S.jarRho = rhoOk(m.jarRho) ? m.jarRho : 1.06;
   S.gainRate = rateOk(m.gainRate) ? m.gainRate : 147;
   S.picks = m.picks && m.picks.day === dayKey(new Date()) && typeof m.picks.p === 'object' ? m.picks.p : {};   // exercise choices last for the day
+  S.sess = m.sess && m.sess.day === dayKey(new Date()) && GROUPS.some(g => g.k === m.sess.g) ? m.sess : null;   // a group picked by hand lasts for the day
 }
 function setPick(m, id) { S.picks[m] = id; setMeta('picks', { day: dayKey(new Date()), p: S.picks }); }
 const setMeta = (k, v) => DB.put('meta', { k, v }).catch(e => console.warn(e));
@@ -294,13 +295,14 @@ const changed = () => { S.est = null; S.rank = null; S.prio = null; };
 //   avgDir  the same, counting only full (focused) sets
 //   eff     effective volume = min(avg, avgDir / focus share): partial sets only count while enough focused sets back them,
 //           so with a 60% minimum, 6 focused sets carry at most 10 sets in total
-//   fat     recent load, each set decaying with an 18-hour time constant; readiness R = 1 − (fat / 6)³, so 0 at about 6 hard sets
+//   fat     recent load, each set decaying with an 18-hour time constant; readiness R = 1 − (fat / 11)³, so 0 at about 11 fractional
+//           sets in a session, where extra sets stop adding detectable growth (Remmert 2025, per-session volume meta-regression)
 // The value of one more set for a muscle = (gain in eff) × (target − eff) / target: worth most when far behind, nothing at target.
 // When the focused share is short, a partial set gains nothing and a full set gains 1 / share (1.67 at 60%) until it recovers.
 // Work on a muscle already at target costs a little (−0.15 per credit); work on a tired muscle costs more (−0.6 × (1 − R)).
 // Exercise score = Σ over its muscles. Compounds win while several of their muscles are behind; once the big muscles are
 // full, the remaining gaps (and focus requirements) belong to small muscles, so their isolation exercises rise to the top.
-const OVER = 0.15, TIRED = 0.6, CAP = 6, FAT_TAU = 18 * 36e5;
+const OVER = 0.15, TIRED = 0.6, CAP = 11, FAT_TAU = 18 * 36e5;
 const effOf = (L, D, p) => p > 0 ? Math.min(L, D / p) : L;
 const STEADY = new Set(['machine', 'cable']);
 // Parts of a muscle that need different exercises. Each part gets a share of the muscle's full sets; the exercise page for the
@@ -403,6 +405,7 @@ function estimate() {
   }
   const pool = [...reps.values()];
   let n = 0, secs = 0;
+  const G = {};
   const val = (m, c) => {   // [score, effective sets gained]
     if (!(T[m] > 0)) return [0, 0];
     const eff = effOf(L[m], D[m], P[m]), gap = T[m] - eff;
@@ -420,8 +423,9 @@ function estimate() {
     if (!best || bf < 0.5) break;
     for (const [m, c] of Object.entries(best.credit)) if (m in L) { L[m] += c; if (c >= 1) D[m] += 1; }
     n++; secs += best.rest + 40;
+    const g = exGroup(best) || 'other'; G[g] = (G[g] || 0) + 1;
   }
-  return (S.est = { sets: n, hours: secs / 3600 });
+  return (S.est = { sets: n, hours: secs / 3600, groups: G });
 }
 
 // ---------------------------------------------------------------- import / export
@@ -796,17 +800,27 @@ function muscleSlot(m, R, used) {
   const parts = REGIONS[m] && s && s.reg ? { list: REGIONS[m].map(p => ({ k: p.k, name: p.name, n: s.reg[p.k] || 0, share: p.share })), cur: regionOf(ex, m), span: Math.round(s.span) } : null;
   return { m, s, ex, alts, parts, v: s ? creditValue(s, 1) : 0 };
 }
-function priorities() {
-  const R = getRank(), list = [];
+function needList(R, gk) {   // muscles that still need a full set, best first; with a group, only that group's (and any muscle in no group)
+  const list = [];
   for (const [m] of muscleList()) {
     const s = R.st[m];
     if (!s || s.T <= 0) continue;
+    if (gk && GROUP_OF[m] && GROUP_OF[m] !== gk) continue;
     const v = creditValue(s, 1);
     const best = R.all.find(r => r.e.credit[m] >= 1);
     if (v > 0.02 && best) list.push({ m, v, tie: best.s });
   }
-  list.sort((a, b) => b.v - a.v || b.tie - a.tie);
-  S.order = list.map(x => x.m);          // every muscle that still needs work, best first
+  return list.sort((a, b) => b.v - a.v || b.tie - a.tie);
+}
+function priorities() {
+  const R = getRank();
+  S.order = needList(R, null).map(x => x.m);   // every muscle that still needs work, best first
+  const g = sessionGroup(R); S.group = g; S.groupShown = g.k;
+  let list = needList(R, g.k);
+  if (!list.length) {   // today's group is covered: carry on with the group that needs the most
+    const sc = groupScores(R.st);
+    for (const x of GROUPS.filter(x => x.k !== g.k).sort((a, b) => sc[b.k] - sc[a.k])) { const l2 = needList(R, x.k); if (l2.length) { list = l2; S.groupShown = x.k; break; } }
+  }
   const used = new Set();
   return list.slice(0, TOP).map(({ m }) => { const sl = muscleSlot(m, R, used); if (sl) used.add(sl.ex.id); return sl; }).filter(Boolean);
 }
@@ -815,6 +829,57 @@ function currentSlot() {
   if (!S.slot) S.slot = P[0] ? P[0].m : null;
   if (!S.slot) return null;
   return P.find(x => x.m === S.slot) || muscleSlot(S.slot, getRank(), null);
+}
+// ---------------------------------------------------------------- session groups
+// Each session works one group: push / pull / legs. Muscles that work together share a group, so a press's front-delt and triceps
+// work and a row's rear-delt and biceps work land on the same day. Abs go with pull, the lightest group.
+// Today's group: the one picked by hand today; else the group with the most sets to failure logged today; else the group with
+// the most open sets (target − effective sets per week, summed over its muscles, times readiness), skipping a group trained
+// yesterday so each gets at least a day off. Split type doesn't change growth at equal weekly sets (Ramos-Campo 2024); what
+// matters is staying under ~11 fractional sets per muscle per session (Remmert 2025), which needs each muscle about twice a week.
+const GROUPS = [
+  { k: 'push', name: 'Push', m: ['chest', 'fdelt', 'sdelt', 'triceps'] },
+  { k: 'pull', name: 'Pull & abs', m: ['back', 'rdelt', 'biceps', 'abs', 'traps', 'forearms', 'neck'] },
+  { k: 'legs', name: 'Legs', m: ['quads', 'glutes', 'adductors', 'abductors', 'hams', 'calves', 'lowback'] },
+];
+const GROUP_OF = Object.fromEntries(GROUPS.flatMap(g => g.m.map(m => [m, g.k])));
+const groupName = k => (GROUPS.find(g => g.k === k) || { name: k }).name;
+function exGroup(e) {   // the group holding most of an exercise's full-credit muscles
+  const n = {}; for (const m of Object.keys(e.credit)) if (e.credit[m] >= 1 && GROUP_OF[m]) n[GROUP_OF[m]] = (n[GROUP_OF[m]] || 0) + 1;
+  let best = null; for (const g of GROUPS) if (n[g.k] && (!best || n[g.k] > n[best])) best = g.k;
+  return best;
+}
+function groupScores(st) {
+  const o = {};
+  for (const g of GROUPS) o[g.k] = g.m.reduce((a, m) => { const s = st[m]; return a + (s && s.T > 0 ? Math.max(0, s.T - s.eff) * s.R : 0); }, 0);
+  return o;
+}
+function groupSetsOn(t0, t1) {   // sets to failure per group logged between two times
+  const c = {};
+  for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) { const l = S.logs[i]; if (l.nf || l.t >= t1) continue; const e = S.ex.get(l.ex), g = e && exGroup(e); if (g) c[g] = (c[g] || 0) + 1; }
+  return c;
+}
+function sessionGroup(R, now = Date.now()) {
+  const t0 = new Date(now).setHours(0, 0, 0, 0), sc = groupScores(R.st);
+  if (S.sess && S.sess.day === dayKey(new Date(now))) return { k: S.sess.g, why: 'picked', sc };
+  const today = groupSetsOn(t0, now + 1), done = Object.keys(today).sort((a, b) => today[b] - today[a]);
+  if (done.length) return { k: done[0], why: 'today', sc };
+  const yd = new Date(t0); yd.setDate(yd.getDate() - 1);
+  const yest = groupSetsOn(yd.getTime(), t0);
+  const order = GROUPS.map(g => g.k).sort((a, b) => sc[b] - sc[a]);
+  const k = order.find(x => !yest[x] && sc[x] > 0.5) || order[0];
+  return { k, why: yest[k] ? 'auto' : 'rest', sc, yest };
+}
+function groupsLine(est) {
+  const G = est.groups || {};
+  return 'By session group: ' + GROUPS.map(g => `${g.name} ${G[g.k] || 0}`).join(' · ') + (G.other ? ` · other ${G.other}` : '') + ' sets a week.';
+}
+function sessionBarHTML() {
+  const g = S.group; if (!g) return '';
+  const btns = GROUPS.map(x => `<button type="button" data-grp="${x.k}" aria-pressed="${x.k === g.k}">${esc(x.name)}<small class="num">${Math.round(g.sc[x.k] || 0)} open</small></button>`).join('');
+  const note = S.groupShown !== g.k ? `${groupName(g.k)} is covered for today; these are ${groupName(S.groupShown)}.`
+    : g.why === 'picked' ? 'Picked for today. Tap it again to let the app choose.' : g.why === 'today' ? 'The group you started today.' : g.why === 'rest' ? 'Most open sets, not trained yesterday.' : 'Most open sets.';
+  return `<div class="sess"><div class="seg" role="group" aria-label="Today's muscle group">${btns}</div><p class="muted sm">${esc(note)}</p></div>`;
 }
 function showSlot(m, anim) { S.slot = m; S.view = 'workout'; render(anim); window.scrollTo({ top: 0 }); }
 function openEx(id) {           // from the library: show it as the way to work its main muscle
@@ -931,9 +996,10 @@ function renderWorkout(anim) {
   if (!S.plan) { page.innerHTML = S.loading ? '<div class="card empty">Loading the plan and exercise library from the site…</div>' : onboardingHTML(); return; }
   S.rank = rank(); S.prio = priorities();
   const slot = currentSlot();
-  if (!slot) { S.cur = null; page.innerHTML = '<div class="card empty">Nothing to suggest: every target is met, or the Plan tab\'s filters leave no exercises.</div>'; return; }
+  if (!slot) { S.cur = null; page.innerHTML = sessionBarHTML() + '<div class="card empty">Nothing to suggest: every target is met, or the Plan tab\'s filters leave no exercises.</div>'; return; }
   S.cur = slot.ex.id;
   renderDetail(slot, anim);
+  page.insertAdjacentHTML('afterbegin', sessionBarHTML());
   prefetchPhotos(S.prio.flatMap(x => [x.ex, ...x.alts.slice(0, 1)]));
   if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { void page.offsetWidth; page.classList.add(anim); }
 }
@@ -952,7 +1018,7 @@ function partsHTML(p) {
 function renderDetail(slot, anim) {
   const page = $('#page'), e = slot.ex, it = itFor(e), m = slot.m;
   const R = getRank(), st = R.st;
-  const pos = (S.order || []).indexOf(m), ms = st[m];
+  const pos = (S.prio || []).findIndex(x => x.m === m), ms = st[m];
   const why = !ms || ms.T <= 0 ? 'no target set' : ms.open <= 0.001 ? 'on target' : `${Math.round(ms.open * 100)}% of the weekly target open` + (ms.short ? ' · needs focused sets' : '') + (ms.R < 0.5 ? ' · worked hard in the last day' : '');
   const altHTML = slot.alts.length ? `<div class="alts"><h3>Other ways to work ${esc(shortMuscle(m).toLowerCase())}</h3>${slot.alts.map(a => {
     const others = Object.entries(a.credit).filter(([k]) => k !== m).sort((x, y) => y[1] - x[1]).map(([k, c]) => shortMuscle(k) + (c < 1 ? ' ½' : '')).join(', ');
@@ -994,7 +1060,7 @@ function renderDetail(slot, anim) {
   }).join('');
   page.innerHTML = `
     <article class="card">
-      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
+      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : ms && ms.open > 0.001 ? (GROUP_OF[m] ? groupName(GROUP_OF[m]) + ' muscle' : 'Extra') : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
         <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>
@@ -1241,6 +1307,7 @@ function renderPlan() {
   v.innerHTML = `<div class="stack">
     <div class="card sec"><h3>Weekly load</h3>
       <p class="est"><b class="num" id="estSets">≈ ${est.sets} sets a week</b> <span class="muted" id="estHrs">(about ${fmtW(Math.round(est.hours * 2) / 2)} hours with full rest)</span></p>
+      <p class="muted num" id="estGrp">${groupsLine(est)}</p>
       <p class="muted">That's how many sets it takes to reach every target below, using the best exercises in your pool. Up next always suggests the one that closes the biggest gaps.</p>
       <div class="lhead" style="margin-top:8px"><span>Target scale <span class="muted sm">(week 1: 50%, week 2: 75%)</span></span>
       <div class="seg" role="group" aria-label="Target scale">${[0.5, 0.75, 1].map(r => `<button data-ramp="${r}" aria-pressed="${S.ramp === r}">${r * 100}%</button>`).join('')}</div></div>
@@ -1355,6 +1422,7 @@ function refreshEstimate() {
   const a = $('#estSets'), b = $('#estHrs');
   if (a) a.textContent = `≈ ${est.sets} sets a week`;
   if (b) b.textContent = `(about ${fmtW(Math.round(est.hours * 2) / 2)} hours with full rest)`;
+  const c = $('#estGrp'); if (c) c.textContent = groupsLine(est);
   renderHeader();
 }
 async function setHidden(id, on) {
@@ -1393,7 +1461,7 @@ function wire() {
     render();
   });
   document.addEventListener('click', async e => {
-    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus]');
+    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus],[data-grp]');
     if (!a || a.closest('dialog')) return;
     if (a.dataset.open) { openEx(a.dataset.open); return; }
     if (a.dataset.pick) { setPick(a.dataset.m, a.dataset.pick); S.slot = a.dataset.m; renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return; }
@@ -1404,6 +1472,11 @@ function wire() {
       return;
     }
     if (a.dataset.edit) { const l = S.logs.find(x => x.id === a.dataset.edit); if (l) openEditor(l); return; }
+    if (a.dataset.grp) {
+      const k = a.dataset.grp, on = S.sess && S.sess.g === k;
+      S.sess = on ? null : { day: dayKey(new Date()), g: k }; setMeta('sess', S.sess);
+      S.slot = null; changed(); renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return;
+    }
     if (a.dataset.ramp) { S.ramp = +a.dataset.ramp; setMeta('ramp', S.ramp); changed(); render(); return; }
     if (a.dataset.dy) { const n = +a.dataset.dy; if (DY_OPTS.includes(n)) { S.dyDays = n; setMeta('dyDays', n); render(); } return; }
     if (a.dataset.range) { S.logShowAll = a.dataset.range === 'all'; renderLog(); return; }

@@ -14,7 +14,8 @@ Use **Data → Export everything** now and then for a backup zip.
 
 ## Tabs
 
-- **Workout**: one page per priority muscle, starting with the muscle that most needs a set. Each page shows the best exercise
+- **Workout**: today's muscle group on top (Push · Pull & abs · Legs; see *Session groups*), then one page per priority muscle in that
+  group, starting with the muscle that most needs a set. Each page shows the best exercise
   for that muscle (with its figure or photos and the logger) and up to three other ways to work it, each with a different
   emphasis. Arrows and swipes walk the top 10 muscles; the middle button lists them. The order re-sorts after every set,
   and the page you're on stays put. An exercise you pick or log for a muscle stays its choice for the rest of the day.
@@ -42,7 +43,8 @@ For each muscle the app tracks, over the last 30 days:
 - `avg`: credited sets per week (the same number as the Goals 30-day line)
 - `focused`: full-credit sets per week
 - effective volume `eff = min(avg, focused ÷ minimum focused share)`. Half sets only count while enough focused sets back them.
-- fatigue: recent sets decaying with an 18-hour time constant; readiness `R = 1 − (fatigue ÷ 6)³`
+- fatigue: recent sets decaying with an 18-hour time constant; readiness `R = 1 − (fatigue ÷ 11)³`, so a muscle drops out after about
+  11 fractional sets in a session, where extra sets stop adding detectable growth ([Remmert 2025](https://sportrxiv.org/index.php/server/preprint/view/537), preprint)
 
 The value of one more set for a muscle is `(gain in eff) × (target − eff) ÷ target`, times `R`. Sets for a muscle at its target cost a little,
 and sets for a tired muscle cost more. An exercise's score is the sum over its muscles.
@@ -50,6 +52,26 @@ and sets for a tired muscle cost more. An exercise's score is the sum over its m
 Priorities are muscles, ranked by the value of one more full set. Each priority page shows the best-scoring exercise that gives that muscle a
 full set (so compounds win while their other muscles also need work) and up to three alternatives with a different emphasis (`variant`).
 Ties between exercises that do the same work go to your original 16, then common staples, then beginner-level and machine/cable options.
+
+### Session groups
+
+Each session works one group, so related work lands on the same day: presses also load the front delts and triceps, rows the rear
+delts and biceps. Abs go with pull, the lightest group.
+
+| Group | Muscles |
+|---|---|
+| Push | chest, front delts, side delts, triceps |
+| Pull & abs | back, rear delts, biceps, abs (traps, forearms, neck) |
+| Legs | quads, glutes, adductors, hamstrings, calves (abductors, lower back) |
+
+Today's group is the one you picked today (tap it again to hand the choice back); else the group with the most sets to failure logged
+today; else the group with the most open sets (target − effective sets per week over its muscles, times readiness), skipping a group
+trained yesterday. When today's group has nothing left, the pages continue with the group that needs the most. The Plan tab shows the
+weekly set estimate split by group.
+
+Why this works: split and full-body routines grow muscle alike when weekly sets match ([Ramos-Campo 2024](https://pubmed.ncbi.nlm.nih.gov/38595233/)),
+so what matters is per-session volume. At about 15 sets per muscle a week and ~11 useful sets per muscle per session, each muscle needs
+about two sessions a week. Five sessions a week cycles the three groups about 1⅔ times, about 9 sets per muscle per session.
 
 ### Parts of a muscle
 
