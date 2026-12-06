@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -79,6 +79,9 @@ function validExercise(o) {
 }
 const MONTH = 30.44, DAY = 864e5;
 const WSTEP = 5;   // the weight +/- buttons always move 5 lb (smaller plates and dumbbell jumps are rare in practice)
+const HALF = 2.5;  // the +2.5 toggle: on when the weight sits in the upper half of a 5 lb step (12.5, 17.5, ...), so tapping it again takes the 2.5 back off
+const showW = w => { const i = $('#inW'); if (i) i.value = fmtW(w); const h = $('[data-a="half"]'); if (h) h.setAttribute('aria-pressed', String(halfOn(w))); };
+const halfOn = w => { const r = ((w % WSTEP) + WSTEP) % WSTEP; return r >= HALF - 1e-6 && r < WSTEP - 1e-6; };
 function muscleMap(o, lo, hi) {
   const m = {};
   for (const [k, v] of Object.entries(o || {})) if (ID_RE.test(k) && Number.isFinite(+v)) m[k] = clamp(+v, lo, hi);
@@ -103,7 +106,10 @@ function validPlan(o) {
 }
 function validLog(o) {
   if (!o || !/^[A-Za-z0-9-]{1,40}$/.test(o.id || '') || !ID_RE.test(o.ex || '') || !Number.isFinite(+o.t)) throw new Error('not a valid set record');
-  return { type: 'log', schema: 1, id: o.id, ex: o.ex, w: clamp(num(o.w, 0), 0, 5000), unit: o.unit === 'kg' ? 'kg' : 'lb', r: clamp(Math.round(num(o.r, 0)), 0, 500), t: +o.t, plan: str(o.plan, 60), edited: Number.isFinite(+o.edited) ? +o.edited : undefined };
+  return { type: 'log', schema: 1, id: o.id, ex: o.ex, w: clamp(num(o.w, 0), 0, 5000), unit: o.unit === 'kg' ? 'kg' : 'lb', r: clamp(Math.round(num(o.r, 0)), 0, 500), t: +o.t, plan: str(o.plan, 60), edited: Number.isFinite(+o.edited) ? +o.edited : undefined,
+    mv: o.mv != null && Number.isFinite(+o.mv) && +o.mv >= 0 ? clamp(+o.mv, 0, 1000) : undefined,   // estimated muscle added by this set, cm³
+    jar: Number.isFinite(+o.jar) && +o.jar > 0 ? +o.jar : undefined,   // when its clay went into the jar
+    nf: o.nf === true ? true : undefined };   // not taken to failure (warm-up, feeling out a weight, learning the form): kept in the log, left out of every growth count
 }
 
 // Rebuild figure SVG from a whitelist of drawing elements and attributes, so an imported file can't run code.
@@ -195,11 +201,19 @@ const S = {
   ex: new Map(), plans: new Map(), plan: null, logs: [],
   ramp: 1, view: 'workout', cur: null, inputs: {}, editing: null, armed: null, rest: {}, goalSel: 'all', goalRange: 90,
   targets: {}, focus: {}, pool: null, hidden: new Set(), libVersion: 0, est: null, rank: null, libQ: '', openMus: new Set(),
-  slot: null, picks: {}, dyDays: 1, beepVol: 100,
+  slot: null, picks: {}, dyDays: 1, beepVol: 100, jarRho: 1.06, gainRate: 147, jarRows: null,
 };
 const DY_OPTS = [1, 2, 3, 4, 5];   // days in the DY window of the header counter
 const volOk = v => Number.isInteger(v) && v >= 5 && v <= 100 && v % 5 === 0;   // beep peak, % of full scale
 const volLabel = v => `${v}% (${v === 100 ? '0' : '−' + (-20 * Math.log10(v / 100)).toFixed(1)} dB)`;
+// Muscle jar. Anchor: resistance training added 1.53 kg of lean mass over 10.4 weeks on average (Benito 2020, meta-analysis of
+// healthy adult men), at about 16 sets a session and 3.3 sessions a week, about 53 sets a week: 1530 ÷ 10.4 ≈ 147 g a week. Growth rises
+// with the square root of weekly sets (Pelland 2024's best fit), so at W sets a week the week's gain is rate × √(W ÷ 53) and each set
+// is rate ÷ √(53 W) grams. Muscle is about 1.06 g/cm³. Each set saves its own estimate (log.mv) when it's logged.
+const GAIN_REF_SETS = 53, MUSCLE_RHO = 1.06;
+const rhoOk = v => Number.isFinite(v) && v >= 0.1 && v <= 25, rateOk = v => Number.isFinite(v) && v >= 0 && v <= 1000;
+const setGainVol = W => +(S.gainRate / Math.sqrt(GAIN_REF_SETS * (W > 0 ? W : GAIN_REF_SETS)) / MUSCLE_RHO).toFixed(3);   // cm³ for one set
+const fmtV = v => (Math.round(v * 10) / 10).toFixed(1);
 function validPool(p) {
   const d = { levels: { beginner: true, intermediate: true, expert: false }, equip: {} };
   if (!p || typeof p !== 'object') return d;
@@ -228,6 +242,8 @@ async function loadAll() {
   S.sound = m.sound !== false;
   S.dyDays = DY_OPTS.includes(m.dyDays) ? m.dyDays : 1;
   S.beepVol = volOk(m.beepVol) ? m.beepVol : 100;
+  S.jarRho = rhoOk(m.jarRho) ? m.jarRho : 1.06;
+  S.gainRate = rateOk(m.gainRate) ? m.gainRate : 147;
   S.picks = m.picks && m.picks.day === dayKey(new Date()) && typeof m.picks.p === 'object' ? m.picks.p : {};   // exercise choices last for the day
 }
 function setPick(m, id) { S.picks[m] = id; setMeta('picks', { day: dayKey(new Date()), p: S.picks }); }
@@ -236,7 +252,7 @@ const setMeta = (k, v) => DB.put('meta', { k, v }).catch(e => console.warn(e));
 // week window
 // rolling windows of whole days, today included
 const daysBack = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (n - 1)); return d.getTime(); };
-const countSince = t => { let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t; i--) n++; return n; };
+const countSince = t => { let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t; i--) n += !S.logs[i].nf; return n; };   // sets to failure only
 // Header counter: sets in the last 7 days against the weekly set estimate, and how many sets today would bring
 //   d: the last N days (N = S.dyDays, today included) up to N days' share of the weekly target (target ÷ 7 × N)
 //   x: the last 7 days up to the weekly target
@@ -253,7 +269,7 @@ function setTotals() {
   return { W, sum7, span, sumSpan, N, sumN, gN, g7, gS, d: Math.max(0, gN - sumN), x: Math.max(0, g7 - sum7), y: Math.max(0, gS - sumSpan) };
 }
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const countToday = exId => { const t0 = startOfToday(); let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) n += S.logs[i].ex === exId; return n; };
+const countToday = exId => { const t0 = startOfToday(); let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) n += S.logs[i].ex === exId && !S.logs[i].nf; return n; };
 
 // ---------------------------------------------------------------- muscles, targets and the exercise pool
 const muscleList = () => Object.entries((S.plan && S.plan.muscles) || {});
@@ -317,6 +333,7 @@ function muscleState(now = Date.now()) {
     const l = S.logs[i];
     if (l.t > now) continue;
     if (l.t < from) break;
+    if (l.nf) continue;   // sets short of failure don't count toward targets
     const e = S.ex.get(l.ex); if (!e) continue;
     const decay = Math.exp(-(now - l.t) / FAT_TAU);
     for (const [m, c] of Object.entries(e.credit)) {
@@ -429,7 +446,7 @@ function classify(entries) {
       case 'log': got.logs.push(validLog(o)); break;
       case 'settings': got.settings = {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null,
-        beepVol: volOk(o.beepVol) ? o.beepVol : null,
+        beepVol: volOk(o.beepVol) ? o.beepVol : null, jarRho: rhoOk(+o.jarRho) ? +o.jarRho : null, gainRate: rateOk(+o.gainRate) ? +o.gainRate : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
         pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
       }; break;
@@ -476,6 +493,8 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     if (st.ramp) { S.ramp = st.ramp; await setMeta('ramp', S.ramp); }
     if (st.dyDays) { S.dyDays = st.dyDays; await setMeta('dyDays', S.dyDays); }
     if (st.beepVol) { S.beepVol = st.beepVol; await setMeta('beepVol', S.beepVol); }
+    if (st.jarRho) { S.jarRho = st.jarRho; await setMeta('jarRho', S.jarRho); }
+    if (st.gainRate != null) { S.gainRate = st.gainRate; await setMeta('gainRate', S.gainRate); }
     if (st.targets) { S.targets = st.targets; await setMeta('targets', S.targets); }
     if (st.focus) { S.focus = st.focus; await setMeta('focus', S.focus); }
     if (st.pool) { S.pool = st.pool; await setMeta('pool', S.pool); }
@@ -548,17 +567,17 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
-  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, beepVol: S.beepVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
+  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, beepVol: S.beepVol, jarRho: S.jarRho, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `weekly-pile-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
 }
 
 // ---------------------------------------------------------------- logging + editing
-function lastLog(exId) { for (let i = S.logs.length - 1; i >= 0; i--) if (S.logs[i].ex === exId) return S.logs[i]; return null; }
+function lastLog(exId, working) { for (let i = S.logs.length - 1; i >= 0; i--) if (S.logs[i].ex === exId && !(working && S.logs[i].nf)) return S.logs[i]; return null; }
 const itFor = e => ({ ex: e.id, lo: e.lo || 8, hi: e.hi || 12, rest: e.rest || 120 });
 function inputsFor(it) {
-  if (!S.inputs[it.ex]) { const l = lastLog(it.ex); S.inputs[it.ex] = { w: l ? l.w : 0, r: l ? l.r : it.lo }; }
+  if (!S.inputs[it.ex]) { const l = lastLog(it.ex, true) || lastLog(it.ex); S.inputs[it.ex] = { w: l ? l.w : 0, r: l ? l.r : it.lo }; }   // last set to failure, so warm-ups don't set the starting weight
   return S.inputs[it.ex];
 }
 // PRs per exercise: heaviest weight, and best set energy = weight × reps.
@@ -666,14 +685,15 @@ async function logSet(it) {
   if (!(inp.r > 0)) { toast('Enter the reps first'); return; }
   const e = S.ex.get(it.ex);
   const before = prScan().best.get(it.ex);
-  const w = +inp.w || 0;
+  const w = +inp.w || 0, nf = inp.f === false;
   try {
-    await addLog({ id: newId(), ex: it.ex, w, unit: e ? e.unit : 'lb', r: inp.r, t: Date.now(), plan: S.plan ? S.plan.id : '' });
+    await addLog({ id: newId(), ex: it.ex, w, unit: e ? e.unit : 'lb', r: inp.r, t: Date.now(), plan: S.plan ? S.plan.id : '', nf: nf || undefined, mv: nf ? 0 : setGainVol(setTotals().W) });
   } catch (err) { toast('Couldn\'t save that set: ' + err.message, 4000); return; }
+  inp.f = true;   // back to "to failure" for the next set
   const pr = [];
   if (before && w > before.w) pr.push(`weight ${fmtW(w)} ${e ? e.unit : 'lb'}`);
   if (before && w * inp.r > before.e) pr.push(`energy ${fmtE(w * inp.r)}`);
-  toast(pr.length ? `New PR: ${pr.join(' and ')}` : `Logged ${e && e.timed ? inp.r + ' s' : fmtW(w) + ' × ' + inp.r} · ${countToday(it.ex)} today`, pr.length ? 3500 : 2400);
+  toast(pr.length ? `New PR: ${pr.join(' and ')}` : `Logged ${e && e.timed ? inp.r + ' s' : fmtW(w) + ' × ' + inp.r}${nf ? ' · not to failure, not counted' : ` · ${countToday(it.ex)} today`}`, pr.length ? 3500 : 2400);
   if (S.slot && e && e.credit[S.slot] >= 1 && S.picks[S.slot] !== it.ex) setPick(S.slot, it.ex);
   startRest(it);
   render();
@@ -691,6 +711,7 @@ function openEditor(log, presetEx) {
   const last = log || (ex && lastLog(ex));
   $('#edW').value = last ? fmtW(last.w) : '';
   $('#edR').value = last ? last.r : '';
+  $('#edF').checked = !(log && log.nf);
   $('#edDate').value = dayKey(d);
   $('#edTime').value = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   $('#editTitle').textContent = log ? 'Edit set' : 'Add a set';
@@ -708,7 +729,10 @@ async function saveEditor(ev) {
   const exId = $('#edEx').value;
   const e = S.ex.get(exId);
   const rec = { id: old ? old.id : newId(), ex: exId, w: +$('#edW').value || 0, unit: e ? e.unit : (old ? old.unit : 'lb'), r: Math.round(+$('#edR').value || 0),
-    t: old && Math.abs(old.t - t) < 60000 ? old.t : t, plan: old ? old.plan : (S.plan ? S.plan.id : ''), edited: old ? Date.now() : undefined };
+    t: old && Math.abs(old.t - t) < 60000 ? old.t : t, plan: old ? old.plan : (S.plan ? S.plan.id : ''), edited: old ? Date.now() : undefined,
+    nf: !$('#edF').checked || undefined, jar: old ? old.jar : undefined };
+  // the set's muscle estimate: kept through edits; 0 when not to failure; sets from before the jar existed stay without one
+  rec.mv = old && old.mv == null ? undefined : rec.nf ? 0 : old && old.mv > 0 ? old.mv : setGainVol(setTotals().W);
   try {
     const l = validLog(rec);
     await DB.put('logs', l);
@@ -831,11 +855,60 @@ function renderNeed() {
       ${T.span < 30 ? `<li>MO covers 30 days once you have a month of history (${T.span} days so far).</li>` : ''}
     </ul>`;
 }
+// ---------------------------------------------------------------- muscle jar
+const jarLogs = () => S.logs.filter(l => l.mv > 0);   // sets to failure logged since the jar started
+const sumV = ls => ls.reduce((a, l) => a + l.mv, 0);
+function jarRateLine() {
+  const W = S.plan ? setTotals().W : 0, v = setGainVol(W);
+  return `At ${W ? `your plan's ${W} sets a week` : `${GAIN_REF_SETS} sets a week`}: ${fmtV(v)} cm³ of muscle per set, ${fmtV(v * S.jarRho)} g of jar material.`;
+}
+// Header line: today's estimated muscle as volume, and the jar-material mass that volume needs. JAR is orange while any set is still to add.
+function renderJarLine() {
+  const js = jarLogs(), t0 = startOfToday(), today = js.filter(l => l.t >= t0), v = sumV(today);
+  const pending = js.some(l => !l.jar), done = today.length && today.every(l => l.jar);
+  const b = $('#jarBox');
+  b.hidden = !js.length && !S.plan;
+  b.innerHTML = `<span class="jk${pending ? ' due' : ''}">Jar</span><span class="num"><b>+${fmtV(v)}</b> cm³ · <b>${fmtV(v * S.jarRho)}</b> g${done ? ' ✓' : ''}</span>`;
+  b.setAttribute('aria-label', `Muscle jar: today ${fmtV(v)} cubic centimetres, ${fmtV(v * S.jarRho)} grams of jar material${pending ? ', some sets still to add' : ''}. Tap for details.`);
+}
+function openJar() {
+  const t0 = startOfToday();
+  S.jarRows = jarLogs().filter(l => l.t >= t0 || !l.jar).map(l => l.id).reverse();   // today's sets, plus earlier ones not yet in the jar; kept while the dialog is open
+  renderJar(); $('#jarDlg').showModal();
+}
+function renderJar() {
+  const js = jarLogs(), t0 = startOfToday(), rho = S.jarRho;
+  const today = js.filter(l => l.t >= t0), pend = js.filter(l => !l.jar);
+  const vm = v => `<td class="num">${fmtV(v)}</td><td class="num">${fmtV(v * rho)}</td>`;
+  const rows = S.jarRows.map(id => S.logs.find(l => l.id === id)).filter(Boolean);
+  const days = new Map(); for (const l of rows) { const k = dayKey(new Date(l.t)); if (!days.has(k)) days.set(k, []); days.get(k).push(l); }
+  let list = '';
+  for (const [, ls] of days) list += `<h3>${esc(fmtDay(new Date(ls[0].t)))}</h3>` + ls.map(l => { const e = S.ex.get(l.ex);
+    return `<label class="jrow"><input type="checkbox" data-jar="${esc(l.id)}" ${l.jar ? 'checked' : ''}><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm">${esc(e ? e.name : l.ex)}</span><span class="num">${fmtV(l.mv)} cm³ · ${fmtV(l.mv * rho)} g</span></label>`; }).join('');
+  $('#jarBody').innerHTML = `<table class="ntab jtab"><thead><tr><th></th><th>Sets</th><th>cm³</th><th>grams</th></tr></thead><tbody>
+      <tr><th>Today</th><td class="num">${today.length}</td>${vm(sumV(today))}</tr>
+      <tr><th>To add</th><td class="num">${pend.length}</td>${vm(sumV(pend))}</tr>
+      <tr><th>Total</th><td class="num">${js.length}</td>${vm(sumV(js))}</tr></tbody></table>
+    ${rows.length ? `<div class="jhead"><span class="muted sm">Tick a set once it's in the jar.</span>${pend.length ? '<button type="button" class="btn" data-jarall>Mark all added</button>' : ''}</div><div class="jarlist">${list}</div>` : '<p class="muted sm">No sets to add. Sets you log from now on show up here.</p>'}
+    <p class="muted sm">Total is ${fmtV(sumV(js) * MUSCLE_RHO)} g of estimated muscle since the jar started. Jar material at ${rho} g/cm³; change it, or the gain rate, in Data → Muscle jar.</p>`;
+}
+async function markJar(ids, on) {
+  const now = Date.now();
+  try {
+    for (const id of ids) {
+      const i = S.logs.findIndex(l => l.id === id); if (i < 0) continue;
+      const l = validLog({ ...S.logs[i], jar: on ? now : undefined });
+      await DB.put('logs', l); S.logs[i] = l;
+    }
+  } catch (err) { toast('Couldn\'t save: ' + err.message, 4000); }
+  renderJar(); renderJarLine(); if (S.view === 'log') renderLog();
+}
 function renderHeader() {
   const T = setTotals();
   const n = v => `<b class="nv${v ? '' : ' z'}">${v}</b>`, sl = '<i>/</i>';
   $('#need').innerHTML = !T.W ? '' : n(T.d) + sl + n(T.x) + sl + n(T.y) + '<span>DY</span>' + sl + '<span>WK</span>' + sl + '<span>MO</span>';
   $('#totBar').style.width = (T.W ? Math.min(100, T.sum7 / T.W * 100) : 0) + '%';
+  renderJarLine();
   const detail = S.view === 'workout' && S.plan && S.slot && S.cur && S.ex.has(S.cur);
   $('#pager').hidden = !detail;
   if (detail) {
@@ -888,20 +961,21 @@ function renderDetail(slot, anim) {
   const now = new Date(), tk = dayKey(now);
   const yd = new Date(now); yd.setDate(yd.getDate() - 1); const yk = dayKey(yd);
   const mine = S.logs.filter(l => l.ex === e.id);
-  const today = mine.filter(l => dayKey(new Date(l.t)) === tk);
+  const today = mine.filter(l => dayKey(new Date(l.t)) === tk), todayN = today.filter(l => !l.nf).length;
   const before = mine.filter(l => dayKey(new Date(l.t)) < tk);
   let prevDay = null, prevSets = [];
   if (before.length) { prevDay = dayKey(new Date(before[before.length - 1].t)); prevSets = before.filter(l => dayKey(new Date(l.t)) === prevDay); }
+  const prevWork = prevSets.filter(l => !l.nf);   // the weight hints look at sets to failure only
   const info = [];
   if (prevSets.length) {
-    info.push(`<div>Last time (${esc(fmtDay(new Date(prevSets[0].t)))}): <span class="num">${prevSets.map(l => `${fmtW(l.w)}×${l.r}`).join(', ')}</span></div>`);
-    if (!today.length) {
-      if (prevSets.every(l => l.r >= it.hi)) info.push(`<div class="hint up">Every set hit ${it.hi} reps last time. Add weight today (+${WSTEP} ${esc(e.unit)}).</div>`);
-      else if (prevSets.some(l => l.r < it.lo)) info.push(`<div class="hint down">Reps fell below ${it.lo} last time. Use a little less weight so every set lands in ${it.lo}–${it.hi}.</div>`);
+    info.push(`<div>Last time (${esc(fmtDay(new Date(prevSets[0].t)))}): <span class="num">${prevSets.map(l => l.nf ? `<span class="nfv" title="Not to failure">${fmtW(l.w)}×${l.r}</span>` : `${fmtW(l.w)}×${l.r}`).join(', ')}</span></div>`);
+    if (!today.length && prevWork.length) {
+      if (prevWork.every(l => l.r >= it.hi)) info.push(`<div class="hint up">Every set hit ${it.hi} reps last time. Add weight today (+${WSTEP} ${esc(e.unit)}).</div>`);
+      else if (prevWork.some(l => l.r < it.lo)) info.push(`<div class="hint down">Reps fell below ${it.lo} last time. Use a little less weight so every set lands in ${it.lo}–${it.hi}.</div>`);
       if (prevDay === yk) info.push('<div class="hint cap">You did this yesterday. If it was hard or you\'re still sore, pick one of the other ways below.</div>');
     }
   }
-  if (today.length >= 5) info.push(`<div class="hint cap">${today.length} sets of this today. That's the per-session cap; the next priority is a better use of the next set.</div>`);
+  if (todayN >= 5) info.push(`<div class="hint cap">${todayN} sets of this today. That's the per-session cap; the next priority is a better use of the next set.</div>`);
   const tired = Object.keys(e.credit).filter(m => st[m] && st[m].R < 0.5);
   if (tired.length) info.push(`<div class="hint cap">${esc(tired.map(shortMuscle).join(', '))} ${tired.length > 1 ? 'have' : 'has'} had a lot of work in the last day.</div>`);
   const { best: prs, flags } = prScan();
@@ -911,7 +985,7 @@ function renderDetail(slot, anim) {
   const rest = S.rest[e.id];
   const action = rest && rest.end > Date.now()
     ? `<button type="button" class="restbar" id="restBar" data-a="skiprest" aria-label="Resting. Tap to skip."><i style="width:${(clamp((Date.now() - rest.start) / (rest.end - rest.start), 0, 1) * 100).toFixed(1)}%"></i><span class="rl num">Rest ${fmtClock(rest.end - Date.now())}</span><span class="rs">tap to skip</span></button>`
-    : '<button type="button" class="logbtn" data-a="log">Log set</button>';
+    : `<button type="button" class="logbtn${inp.f === false ? ' nf' : ''}" data-a="log">${inp.f === false ? 'Log set · not to failure' : 'Log set'}</button>`;
   const works = Object.entries(e.credit).sort((a, b) => b[1] - a[1]).map(([m, c]) => {
     const s = st[m];
     const open = s && s.T > 0 ? Math.round(s.open * 100) : null;
@@ -924,15 +998,16 @@ function renderDetail(slot, anim) {
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
         <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>
-        <div class="count num">${today.length}<small>today</small></div>
+        <div class="count num">${todayN}<small>today</small></div>
       </div>
       ${e.reviewed ? '' : '<div class="nrbox"><b>Not reviewed.</b> From the free-exercise-db, not checked like the core exercises. Watch the form video before going heavy.</div>'}
       <figure id="fig"></figure>
       <div class="logger">
-        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><label><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}"><span>${esc(e.unit)}</span></label><button type="button" data-a="w+" aria-label="More weight">+</button></div>
+        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><div class="wmid"><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}" aria-label="Weight in ${esc(e.unit)}"><span class="wu">${esc(e.unit)}<button type="button" class="half" data-a="half" aria-pressed="${halfOn(inp.w)}" aria-label="Add ${HALF} ${esc(e.unit)}">+${HALF}</button></span></div><button type="button" data-a="w+" aria-label="More weight">+</button></div>
         <div class="stepper"><button type="button" data-a="r-" aria-label="Fewer reps">−</button><label><input id="inR" type="number" inputmode="numeric" min="0" step="1" value="${inp.r}"><span>${e.timed ? 'sec' : 'reps'}</span></label><button type="button" data-a="r+" aria-label="More reps">+</button></div>
+        <button type="button" class="ftog" data-a="fail" aria-pressed="${inp.f !== false}"><span class="sw" aria-hidden="true"></span><span class="fl">${inp.f !== false ? 'To failure' : 'Not to failure'}</span><span class="fs muted">${inp.f !== false ? 'counted' : 'logged, not counted'}</span></button>
         ${action}
-        <div class="today">${today.length ? '<span class="t">Today · tap to edit</span>' + today.map(l => { const f = flags.get(l.id); return `<button type="button" class="chipbtn num${f ? ' pr' : ''}" data-edit="${esc(l.id)}">${fmtW(l.w)}×${l.r}${f ? ' ★' : ''}</button>`; }).join('') : ''}</div>
+        <div class="today">${today.length ? '<span class="t">Today · tap to edit</span>' + today.map(l => { const f = flags.get(l.id); return `<button type="button" class="chipbtn num${f ? ' pr' : ''}${l.nf ? ' nf' : ''}" data-edit="${esc(l.id)}"${l.nf ? ' title="Not to failure"' : ''}>${fmtW(l.w)}×${l.r}${f ? ' ★' : ''}</button>`; }).join('') : ''}</div>
         ${prLine}
         <div class="info">${info.join('')}</div>
       </div>
@@ -978,8 +1053,8 @@ function renderLog() {
     h += `<div class="day"><h3>${esc(fmtDay(d))} · ${ls.length} set${ls.length > 1 ? 's' : ''}</h3><div class="rows">` +
       ls.map(l => {
         const e = S.ex.get(l.ex), f = flags.get(l.id);
-        const badges = f ? `<span class="prbs">${f.w ? '<span class="prb">★ Weight PR</span>' : ''}${f.e ? '<span class="prb">★ Energy PR</span>' : ''}</span>` : '';
-        return `<button type="button" class="rowbtn${f ? ' isPr' : ''}" data-edit="${esc(l.id)}"><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm"><span class="nmt">${esc(e ? e.name : l.ex)}</span>${badges}</span><span class="wr num">${fmtW(l.w)} × ${l.r}</span></button>`;
+        const badges = f || l.nf ? `<span class="prbs">${l.nf ? '<span class="nfb">Not to failure</span>' : ''}${f && f.w ? '<span class="prb">★ Weight PR</span>' : ''}${f && f.e ? '<span class="prb">★ Energy PR</span>' : ''}</span>` : '';
+        return `<button type="button" class="rowbtn${f ? ' isPr' : ''}" data-edit="${esc(l.id)}"><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm"><span class="nmt">${esc(e ? e.name : l.ex)}</span>${badges}</span><span class="wr num">${fmtW(l.w)} × ${l.r}${l.mv > 0 ? `<span class="mv">${fmtV(l.mv)} cm³${l.jar ? ' ✓' : ''}</span>` : ''}</span></button>`;
       }).join('') + '</div></div>';
   }
   v.innerHTML = h;
@@ -1003,6 +1078,7 @@ function rollingSeries() {
   const raw = { all: new Float64Array(days.length) };
   keys.forEach(k => raw[k] = new Float64Array(days.length));
   for (const l of S.logs) {
+    if (l.nf) continue;
     const i = idx.get(dayKey(new Date(l.t))); if (i === undefined) continue;
     raw.all[i] += 1;
     const e = S.ex.get(l.ex); if (e) for (const [k, c] of Object.entries(e.credit)) if (raw[k]) raw[k][i] += c;
@@ -1221,6 +1297,12 @@ async function renderData() {
       <div class="btns">${upd ? '<button type="button" class="btn primary" data-a="update">Install update</button>' : ''}<button type="button" class="btn" data-a="checkupd">Check for update</button></div>
       <p class="muted" style="font-size:13px">Updates download in the background and only switch over when you tap Install update.</p>
     </div>
+    <div class="card sec"><h3>Muscle jar</h3>
+      <div class="row2"><label class="fld">Jar material density (g/cm³)<input id="jarRho" type="number" inputmode="decimal" min="0.1" max="25" step="0.01" value="${S.jarRho}"></label>
+        <label class="fld">Gain rate (g/week at ${GAIN_REF_SETS} sets)<input id="gainRate" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${S.gainRate}"></label></div>
+      <p class="muted" style="font-size:13px">${jarRateLine()}</p>
+      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards. To measure your material: weigh a lump, drop it into water in a measuring cup, and divide the grams by the mL the water rose.</p>
+    </div>
     <div class="card sec"><h3>Rest timer</h3>
       <label class="tog"><input type="checkbox" id="soundOn" ${S.sound ? 'checked' : ''}> Beep when a rest ends</label>
       <label class="ml" style="margin-top:10px">Beep volume <b data-bv>${volLabel(S.beepVol)}</b><input type="range" id="beepVol" min="5" max="100" step="5" value="${S.beepVol}"></label>
@@ -1288,6 +1370,10 @@ function wire() {
   $('#nextBtn').addEventListener('click', () => go(+1));
   $('#jumpBtn').addEventListener('click', () => { renderJump(); $('#jumpDlg').showModal(); });
   $('#needDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // tap outside closes
+  $('#jarDlg').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+  $('#jarBox').addEventListener('click', openJar);
+  $('#jarBody').addEventListener('change', e => { const c = e.target.closest('[data-jar]'); if (c) markJar([c.dataset.jar], c.checked); });
+  $('#jarBody').addEventListener('click', e => { if (e.target.closest('[data-jarall]')) { e.preventDefault(); markJar(S.jarRows.filter(id => { const l = S.logs.find(x => x.id === id); return l && !l.jar; }), true); } });
   $('#jumpList').addEventListener('click', e => { const b = e.target.closest('[data-jump]'); if (!b) return; e.preventDefault(); $('#jumpDlg').close(); showSlot(b.dataset.jump, null); });
   $('#updBtn').addEventListener('click', installUpdate);
   document.addEventListener('pointerdown', audioUnlock, { once: true, capture: true });   // so a rest that started before a reload can still beep
@@ -1341,7 +1427,9 @@ function wire() {
     if (a.dataset.eq) { const k = a.dataset.eq; if (S.pool.equip[k] === false) delete S.pool.equip[k]; else S.pool.equip[k] = false; setMeta('pool', S.pool); changed(); renderPlan(); renderHeader(); return; }
     const cur = S.cur && S.ex.get(S.cur), it = cur && itFor(cur);
     switch (a.dataset.a) {
-      case 'w-': case 'w+': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (a.dataset.a === 'w+' ? 1 : -1) * WSTEP).toFixed(2)); $('#inW').value = fmtW(inp.w); } break;
+      case 'w-': case 'w+': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (a.dataset.a === 'w+' ? 1 : -1) * WSTEP).toFixed(2)); showW(inp.w); } break;
+      case 'fail': if (!it) break; { const inp = inputsFor(it); inp.f = inp.f === false; render(); } break;
+      case 'half': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (halfOn(inp.w) ? -HALF : HALF)).toFixed(2)); showW(inp.w); } break;
       case 'r-': case 'r+': if (!it) break; { const inp = inputsFor(it); inp.r = Math.max(0, inp.r + (a.dataset.a === 'r+' ? 1 : -1) * (cur.timed ? 5 : 1)); $('#inR').value = inp.r; } break;
       case 'log': if (it) await logSet(it); break;
       case 'skiprest': if (it) { stopRest(it.ex); renderWorkout(); toast('Rest skipped'); } break;
@@ -1374,7 +1462,7 @@ function wire() {
     if (t.id === 'beepVol') { const v = +t.value; if (volOk(v)) { S.beepVol = v; t.closest('label').querySelector('[data-bv]').textContent = volLabel(v); } return; }
     const cur = S.cur && S.ex.get(S.cur); if (!cur) return;
     const it = itFor(cur);
-    if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; }
+    if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; const h = $('[data-a="half"]'); if (h) h.setAttribute('aria-pressed', String(halfOn(inputsFor(it).w))); }
     if (t.id === 'inR') { const v = parseInt(t.value, 10); inputsFor(it).r = Number.isFinite(v) ? v : 0; }
   });
   document.addEventListener('change', e => {
@@ -1382,6 +1470,11 @@ function wire() {
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
     if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
+    if (t.id === 'jarRho' || t.id === 'gainRate') {
+      const v = parseFloat(t.value), ok = t.id === 'jarRho' ? rhoOk(v) : rateOk(v);
+      if (!ok) { toast(t.id === 'jarRho' ? 'Density must be 0.1–25 g/cm³' : 'Rate must be 0–1000 g a week'); t.value = S[t.id]; return; }
+      S[t.id] = Math.round(v * 100) / 100; setMeta(t.id, S[t.id]); renderData(); renderHeader(); return;
+    }
     if (t.id === 'planSel') { const p = S.plans.get(t.value); if (p) { S.plan = p; setMeta('currentPlan', p.id); changed(); toast(`"${p.name}" is now current`); render(); } }
   });
   // swipe between exercises on an exercise page

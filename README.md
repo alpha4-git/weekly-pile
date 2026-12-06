@@ -21,7 +21,13 @@ Use **Data → Export everything** now and then for a backup zip.
 - **Header**: logo, title, and the counter. **Counter**: sets needed today, as DY / WK / MO. DY brings the last N days (Plan → DY window, 1–5 days, today
   included) up to N days' share of the weekly set target (the Plan estimate ÷ 7 × N), WK brings the last 7 days up to the target, MO brings the 30-day average up to it (tap it for a table of each window's sets done, goal and need).
   The bar under the header is the last 7 days against the weekly target.
-- **Log**: every set, editable.
+- **Logger**: − / + move the weight 5 lb. The **+2.5** pill under the weight adds 2.5 lb (10 → 12.5) and lights up while the weight sits on a
+  half step; tap it again to take the 2.5 back off. The **To failure** switch is on by default and resets after each set; switch it off for a
+  warm-up, a set feeling out a new weight, or a set learning the form. Those sets are logged and shown (muted, "Not to failure") but left out of
+  every growth count: the DY / WK / MO counter, Goals, targets, the per-session cap, the next-session weight hints and the muscle jar.
+- **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the grams of jar material that volume takes.
+  An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
+- **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor has the To failure checkbox too.
 - **Goals**: *Priorities* (the muscles furthest below target), every muscle's sets per week and focused share, and rolling
   sets-per-week charts (7-day, 30-day, year) overall and per muscle.
 - **Plan**: a card per muscle with its target (sets per month) and minimum *focused* share; tap a card to edit. Also the target
@@ -66,6 +72,19 @@ The shares are a starting design choice, not measured optima.
 
 The result: compounds come first while several of their muscles are behind. Once the big muscles are covered, the remaining gaps and
 focus minimums belong to small muscles, so their isolation exercises rise to the top.
+
+### Muscle jar estimate
+
+Each set to failure saves its own estimate (`mv`, cm³) when it's logged, so later setting changes never rewrite history.
+
+- Anchor: resistance training added 1.53 kg of lean mass over about 10.4 weeks on average in healthy adult men, at about 16 sets a session and
+  3.3 sessions a week, about 53 sets a week ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)): 1530 g ÷ 10.4 ≈ **147 g a week**.
+- Shape: growth rises with the square root of weekly sets (Pelland 2024's best fit), so the week's gain at W sets is `rate × √(W ÷ 53)`,
+  and one set is `rate ÷ √(53 × W)` grams. W is the plan's weekly set estimate when the set is logged.
+- Volume = grams ÷ 1.06 g/cm³ (muscle). Jar mass = volume × the jar material's density (Data → Muscle jar; default 1.06). To measure it,
+  weigh a lump, drop it in water in a measuring cup, and divide the grams by the mL the water rises.
+- The rate is a study average; gains slow with training age, so lower it over time (Data → Muscle jar). A change only affects sets
+  logged afterwards. Sets logged before 1.5 have no estimate and never show up in the jar.
 
 ## Files
 

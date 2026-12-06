@@ -338,3 +338,35 @@ ol.cues li{font-size:14px}
 .lib .ln{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;padding:0;font-size:14px;color:var(--ink);min-width:0}
 .tabs button{font-size:13px}
 .badge.nrb{background:var(--warn-soft);color:var(--warn)}
+/* 1.5: +2.5 toggle, to-failure toggle, muscle jar */
+.stepper .wmid{display:flex;flex-direction:column;align-items:center;min-width:0}
+.stepper .wmid input{padding-top:3px}
+.stepper .wu{display:flex;align-items:center;gap:5px;padding-bottom:2px}
+.stepper .half{height:auto;font:700 11.5px/1 var(--f-body);letter-spacing:.02em;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 7px;background:var(--card);text-transform:none}
+.stepper .half[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.ftog{grid-column:1/-1;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;color:var(--ink);text-align:left;touch-action:manipulation}
+.ftog .sw{flex:none;width:34px;height:20px;border-radius:10px;background:var(--pad);position:relative;transition:background .15s}
+.ftog .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.ftog[aria-pressed="true"] .sw{background:var(--acc)}
+.ftog[aria-pressed="true"] .sw::after{left:16px}
+.ftog .fl{font:700 15px/1.1 var(--f-body);text-transform:none;letter-spacing:0;white-space:nowrap}
+.ftog .fs{font:500 12.5px/1.1 var(--f-body);text-transform:none;letter-spacing:0;margin-left:auto;white-space:nowrap}
+.logbtn.nf{background:var(--chip);color:var(--ink)}
+.chipbtn.nf{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.nfv{color:var(--muted);text-decoration:underline dotted}
+.nfb{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 5px;width:max-content}
+.rowbtn .wr .mv{display:block;font:500 11.5px var(--f-body);color:var(--muted);text-align:right}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.jarbox{display:flex;align-items:baseline;gap:6px;border:0;background:transparent;padding:0;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.jarbox[hidden]{display:none}
+.jarbox .jk{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.jarbox .jk.due::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:4px;vertical-align:1px}
+.jarbox b{font:700 15px/1 var(--f-display);color:var(--ink)}
+.jtab td:nth-child(2){text-align:right}
+.jhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 4px}
+.jhead .btn{white-space:nowrap;flex:none}
+#jarBody .jarlist h3{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 2px}
+.jrow{display:grid;grid-template-columns:auto auto 1fr auto;gap:8px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.jrow input{accent-color:var(--acc);width:20px;height:20px;margin:0}
+.jrow .tm{color:var(--muted);font-size:12.5px}
+.jrow .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
