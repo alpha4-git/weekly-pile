@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -201,7 +201,7 @@ const S = {
   ex: new Map(), plans: new Map(), plan: null, logs: [],
   ramp: 1, view: 'workout', cur: null, inputs: {}, editing: null, armed: null, rest: {}, goalSel: 'all', goalRange: 90,
   targets: {}, focus: {}, pool: null, hidden: new Set(), libVersion: 0, est: null, rank: null, libQ: '', openMus: new Set(),
-  slot: null, picks: {}, dyDays: 1, beepVol: 100, jarRho: 1.06, gainRate: 147, jarRows: null,
+  slot: null, picks: {}, dyDays: 1, spw: 5, beepVol: 100, jarRho: 1.06, gainRate: 147, jarRows: null,
 };
 const DY_OPTS = [1, 2, 3, 4, 5];   // days in the DY window of the header counter
 const volOk = v => Number.isInteger(v) && v >= 5 && v <= 100 && v % 5 === 0;   // beep peak, % of full scale
@@ -241,6 +241,7 @@ async function loadAll() {
   S.libVersion = Number.isInteger(m.libVersion) ? m.libVersion : 0;
   S.sound = m.sound !== false;
   S.dyDays = DY_OPTS.includes(m.dyDays) ? m.dyDays : 1;
+  S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
   S.beepVol = volOk(m.beepVol) ? m.beepVol : 100;
   S.jarRho = rhoOk(m.jarRho) ? m.jarRho : 1.06;
   S.gainRate = rateOk(m.gainRate) ? m.gainRate : 147;
@@ -449,7 +450,7 @@ function classify(entries) {
       case 'plan': got.plans.push(validPlan(o)); break;
       case 'log': got.logs.push(validLog(o)); break;
       case 'settings': got.settings = {
-        ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null,
+        ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
         beepVol: volOk(o.beepVol) ? o.beepVol : null, jarRho: rhoOk(+o.jarRho) ? +o.jarRho : null, gainRate: rateOk(+o.gainRate) ? +o.gainRate : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
         pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
@@ -496,6 +497,7 @@ async function applyImport(got, { makeCurrent = true } = {}) {
   if (st) {
     if (st.ramp) { S.ramp = st.ramp; await setMeta('ramp', S.ramp); }
     if (st.dyDays) { S.dyDays = st.dyDays; await setMeta('dyDays', S.dyDays); }
+    if (st.spw) { S.spw = st.spw; await setMeta('spw', S.spw); }
     if (st.beepVol) { S.beepVol = st.beepVol; await setMeta('beepVol', S.beepVol); }
     if (st.jarRho) { S.jarRho = st.jarRho; await setMeta('jarRho', S.jarRho); }
     if (st.gainRate != null) { S.gainRate = st.gainRate; await setMeta('gainRate', S.gainRate); }
@@ -571,7 +573,7 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
-  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, beepVol: S.beepVol, jarRho: S.jarRho, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
+  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, jarRho: S.jarRho, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `weekly-pile-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
@@ -815,12 +817,8 @@ function needList(R, gk) {   // muscles that still need a full set, best first; 
 function priorities() {
   const R = getRank();
   S.order = needList(R, null).map(x => x.m);   // every muscle that still needs work, best first
-  const g = sessionGroup(R); S.group = g; S.groupShown = g.k;
-  let list = needList(R, g.k);
-  if (!list.length) {   // today's group is covered: carry on with the group that needs the most
-    const sc = groupScores(R.st);
-    for (const x of GROUPS.filter(x => x.k !== g.k).sort((a, b) => sc[b.k] - sc[a.k])) { const l2 = needList(R, x.k); if (l2.length) { list = l2; S.groupShown = x.k; break; } }
-  }
+  const g = sessionBlock(R); S.group = g;
+  const list = g.k ? g.lists[g.k] : needList(R, null);   // this block's muscles still short of today's share; extras once all are done
   const used = new Set();
   return list.slice(0, TOP).map(({ m }) => { const sl = muscleSlot(m, R, used); if (sl) used.add(sl.ex.id); return sl; }).filter(Boolean);
 }
@@ -830,18 +828,22 @@ function currentSlot() {
   if (!S.slot) return null;
   return P.find(x => x.m === S.slot) || muscleSlot(S.slot, getRank(), null);
 }
-// ---------------------------------------------------------------- session groups
-// Each session works one group: push / pull / legs. Muscles that work together share a group, so a press's front-delt and triceps
-// work and a row's rear-delt and biceps work land on the same day. Abs go with pull, the lightest group.
-// Today's group: the one picked by hand today; else the group with the most sets to failure logged today; else the group with
-// the most open sets (target − effective sets per week, summed over its muscles, times readiness), skipping a group trained
-// yesterday so each gets at least a day off. Split type doesn't change growth at equal weekly sets (Ramos-Campo 2024); what
-// matters is staying under ~11 fractional sets per muscle per session (Remmert 2025), which needs each muscle about twice a week.
+// ---------------------------------------------------------------- sessions: full body, in group blocks
+// Every session covers the whole body (the plan's weekly sets ÷ sessions a week), worked one group at a time: finish a group's
+// share for today, then move to the next. Muscles that work together share a group, so a press's front-delt and triceps work
+// and a row's rear-delt and biceps work land in the same block. Abs go with pull, the lightest group.
+// Today's share for a muscle = weekly target ÷ sessions a week, counted as effective sets (half sets for helper muscles, and the
+// focus minimum applies). At 15 a week and 5 sessions that's 3 sets a session, well under the ~11 fractional sets per session
+// past which extra sets stop adding detectable growth (Remmert 2025). Split and full-body routines grow muscle alike at equal
+// weekly sets (Ramos-Campo 2024); spreading the sets keeps every session's volume per muscle low.
+// The block: the group picked by hand (until its share is done); else the group of your latest set today (until done); else the
+// group with the most open sets. When every group's share is done, the pages show extra sets ranked by need.
 const GROUPS = [
   { k: 'push', name: 'Push', m: ['chest', 'fdelt', 'sdelt', 'triceps'] },
   { k: 'pull', name: 'Pull & abs', m: ['back', 'rdelt', 'biceps', 'abs', 'traps', 'forearms', 'neck'] },
   { k: 'legs', name: 'Legs', m: ['quads', 'glutes', 'adductors', 'abductors', 'hams', 'calves', 'lowback'] },
 ];
+const SPW_OPTS = [3, 4, 5, 6, 7];   // sessions a week
 const GROUP_OF = Object.fromEntries(GROUPS.flatMap(g => g.m.map(m => [m, g.k])));
 const groupName = k => (GROUPS.find(g => g.k === k) || { name: k }).name;
 function exGroup(e) {   // the group holding most of an exercise's full-credit muscles
@@ -849,37 +851,59 @@ function exGroup(e) {   // the group holding most of an exercise's full-credit m
   let best = null; for (const g of GROUPS) if (n[g.k] && (!best || n[g.k] > n[best])) best = g.k;
   return best;
 }
-function groupScores(st) {
+function groupScores(st) {   // open sets per group: target − effective sets per week, summed over its muscles, times readiness
   const o = {};
   for (const g of GROUPS) o[g.k] = g.m.reduce((a, m) => { const s = st[m]; return a + (s && s.T > 0 ? Math.max(0, s.T - s.eff) * s.R : 0); }, 0);
   return o;
 }
-function groupSetsOn(t0, t1) {   // sets to failure per group logged between two times
-  const c = {};
-  for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) { const l = S.logs[i]; if (l.nf || l.t >= t1) continue; const e = S.ex.get(l.ex), g = e && exGroup(e); if (g) c[g] = (c[g] || 0) + 1; }
-  return c;
+function todayCredit(now = Date.now()) {   // per muscle, today's sets to failure: credited sets and full sets
+  const t0 = new Date(now).setHours(0, 0, 0, 0), o = {}, n = {}; let last = null;
+  for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) {
+    const l = S.logs[i]; if (l.nf || l.t > now) continue;
+    const e = S.ex.get(l.ex); if (!e) continue;
+    const g = exGroup(e); if (g) { n[g] = (n[g] || 0) + 1; if (!last) last = g; }
+    for (const [m, c] of Object.entries(e.credit)) { const x = o[m] || (o[m] = { tot: 0, dir: 0 }); x.tot += c; if (c >= 1) x.dir += 1; }
+  }
+  return { mus: o, sets: n, last };
 }
-function sessionGroup(R, now = Date.now()) {
-  const t0 = new Date(now).setHours(0, 0, 0, 0), sc = groupScores(R.st);
-  if (S.sess && S.sess.day === dayKey(new Date(now))) return { k: S.sess.g, why: 'picked', sc };
-  const today = groupSetsOn(t0, now + 1), done = Object.keys(today).sort((a, b) => today[b] - today[a]);
-  if (done.length) return { k: done[0], why: 'today', sc };
-  const yd = new Date(t0); yd.setDate(yd.getDate() - 1);
-  const yest = groupSetsOn(yd.getTime(), t0);
-  const order = GROUPS.map(g => g.k).sort((a, b) => sc[b] - sc[a]);
-  const k = order.find(x => !yest[x] && sc[x] > 0.5) || order[0];
-  return { k, why: yest[k] ? 'auto' : 'rest', sc, yest };
+const shareOf = m => targetWeek(m) / S.spw;   // effective sets a session
+function leftToday(st, tc) {   // muscles still short of today's share: how many effective sets
+  const left = {};
+  for (const [m] of muscleList()) {
+    const s = st[m]; if (!s || s.T <= 0) continue;
+    const x = tc.mus[m] || { tot: 0, dir: 0 }, q = shareOf(m), e = effOf(x.tot, x.dir, s.p);
+    if (e < q - 1e-9) left[m] = q - e;
+  }
+  return left;
+}
+function sessionBlock(R, now = Date.now()) {
+  const tc = todayCredit(now), left = leftToday(R.st, tc), sc = groupScores(R.st);
+  const lists = {}; for (const g of GROUPS) lists[g.k] = needList(R, g.k).filter(x => left[x.m]);
+  const base = { sc, sets: tc.sets, lists, left };
+  if (S.sess && S.sess.day === dayKey(new Date(now)) && lists[S.sess.g] && lists[S.sess.g].length) return { ...base, k: S.sess.g, why: 'picked' };
+  if (tc.last && lists[tc.last].length) return { ...base, k: tc.last, why: 'current' };
+  const k = GROUPS.map(g => g.k).filter(x => lists[x].length).sort((a, b) => sc[b] - sc[a])[0];
+  if (k) return { ...base, k, why: Object.keys(tc.sets).length ? 'next' : 'first' };
+  return { ...base, k: null, why: 'done' };
 }
 function groupsLine(est) {
-  const G = est.groups || {};
-  return 'By session group: ' + GROUPS.map(g => `${g.name} ${G[g.k] || 0}`).join(' · ') + (G.other ? ` · other ${G.other}` : '') + ' sets a week.';
+  const G = est.groups || {}, per = k => Math.round((G[k] || 0) / S.spw);
+  return `By group: ${GROUPS.map(g => `${g.name} ${G[g.k] || 0}`).join(' · ')}${G.other ? ` · other ${G.other}` : ''} sets a week; at ${S.spw} sessions a week, about ${GROUPS.map(g => per(g.k)).join(' + ')} sets a session.`;
 }
 function sessionBarHTML() {
   const g = S.group; if (!g) return '';
-  const btns = GROUPS.map(x => `<button type="button" data-grp="${x.k}" aria-pressed="${x.k === g.k}">${esc(x.name)}<small class="num">${Math.round(g.sc[x.k] || 0)} open</small></button>`).join('');
-  const note = S.groupShown !== g.k ? `${groupName(g.k)} is covered for today; these are ${groupName(S.groupShown)}.`
-    : g.why === 'picked' ? 'Picked for today. Tap it again to let the app choose.' : g.why === 'today' ? 'The group you started today.' : g.why === 'rest' ? 'Most open sets, not trained yesterday.' : 'Most open sets.';
-  return `<div class="sess"><div class="seg" role="group" aria-label="Today's muscle group">${btns}</div><p class="muted sm">${esc(note)}</p></div>`;
+  const G = estimate().groups || {};
+  const btns = GROUPS.map(x => {
+    const done = !g.lists[x.k].length, n = g.sets[x.k] || 0, plan = Math.round((G[x.k] || 0) / S.spw);
+    return `<button type="button" data-grp="${x.k}" aria-pressed="${x.k === g.k}"${done ? ' class="done"' : ''}>${esc(x.name)}<small class="num">${done ? '✓ ' : ''}${n} / ${plan}</small></button>`;
+  }).join('');
+  const nm = g.k ? groupName(g.k) : '';
+  const note = g.why === 'done' ? 'Today\'s share is done for every group. These are extra sets, ranked by need.'
+    : g.why === 'picked' ? `${nm} picked. Tap it again to let the app choose.`
+    : g.why === 'current' ? `Finish today's ${nm} sets, then the next group.`
+    : g.why === 'next' ? `Next block: ${nm}, the most open sets left.`
+    : `Start with ${nm}, the most open sets; the other groups follow.`;
+  return `<div class="sess"><div class="seg" role="group" aria-label="Today's blocks">${btns}</div><p class="muted sm">${esc(note)}</p></div>`;
 }
 function showSlot(m, anim) { S.slot = m; S.view = 'workout'; render(anim); window.scrollTo({ top: 0 }); }
 function openEx(id) {           // from the library: show it as the way to work its main muscle
@@ -1019,6 +1043,7 @@ function renderDetail(slot, anim) {
   const page = $('#page'), e = slot.ex, it = itFor(e), m = slot.m;
   const R = getRank(), st = R.st;
   const pos = (S.prio || []).findIndex(x => x.m === m), ms = st[m];
+  const G = S.group, doneToday = pos < 0 && G && G.k && ms && ms.T > 0 && !G.left[m], nextP = (S.prio || [])[0];
   const why = !ms || ms.T <= 0 ? 'no target set' : ms.open <= 0.001 ? 'on target' : `${Math.round(ms.open * 100)}% of the weekly target open` + (ms.short ? ' · needs focused sets' : '') + (ms.R < 0.5 ? ' · worked hard in the last day' : '');
   const altHTML = slot.alts.length ? `<div class="alts"><h3>Other ways to work ${esc(shortMuscle(m).toLowerCase())}</h3>${slot.alts.map(a => {
     const others = Object.entries(a.credit).filter(([k]) => k !== m).sort((x, y) => y[1] - x[1]).map(([k, c]) => shortMuscle(k) + (c < 1 ? ' ½' : '')).join(', ');
@@ -1041,6 +1066,7 @@ function renderDetail(slot, anim) {
       if (prevDay === yk) info.push('<div class="hint cap">You did this yesterday. If it was hard or you\'re still sore, pick one of the other ways below.</div>');
     }
   }
+  if (doneToday) info.push(`<div class="hint up">${esc(shortMuscle(m))} has today's share.${nextP ? ` <button type="button" class="btn" data-a="nextp">Next: ${esc(shortMuscle(nextP.m))} ›</button>` : ''}</div>`);
   if (todayN >= 5) info.push(`<div class="hint cap">${todayN} sets of this today. That's the per-session cap; the next priority is a better use of the next set.</div>`);
   const tired = Object.keys(e.credit).filter(m => st[m] && st[m].R < 0.5);
   if (tired.length) info.push(`<div class="hint cap">${esc(tired.map(shortMuscle).join(', '))} ${tired.length > 1 ? 'have' : 'has'} had a lot of work in the last day.</div>`);
@@ -1060,7 +1086,7 @@ function renderDetail(slot, anim) {
   }).join('');
   page.innerHTML = `
     <article class="card">
-      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : ms && ms.open > 0.001 ? (GROUP_OF[m] ? groupName(GROUP_OF[m]) + ' muscle' : 'Extra') : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
+      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : doneToday ? 'Today\'s share done' : ms && ms.open > 0.001 ? 'Not in this block' : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
         <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>
@@ -1311,6 +1337,9 @@ function renderPlan() {
       <p class="muted">That's how many sets it takes to reach every target below, using the best exercises in your pool. Up next always suggests the one that closes the biggest gaps.</p>
       <div class="lhead" style="margin-top:8px"><span>Target scale <span class="muted sm">(week 1: 50%, week 2: 75%)</span></span>
       <div class="seg" role="group" aria-label="Target scale">${[0.5, 0.75, 1].map(r => `<button data-ramp="${r}" aria-pressed="${S.ramp === r}">${r * 100}%</button>`).join('')}</div></div>
+      <div class="lhead" style="margin-top:12px"><span>Sessions a week</span>
+      <div class="seg" role="group" aria-label="Sessions a week">${SPW_OPTS.map(n => `<button data-spw="${n}" aria-pressed="${S.spw === n}">${n}</button>`).join('')}</div></div>
+      <p class="muted sm" style="margin-top:6px">Each session works the whole body in blocks (Push, Pull &amp; abs, Legs), each muscle getting its weekly target ÷ ${S.spw}: about ${fmtW(Math.round(15 / S.spw * 10) / 10)} sets at 15 a week.</p>
       <div class="lhead" style="margin-top:12px"><span>DY window <span class="muted sm">(days)</span></span>
       <div class="seg" role="group" aria-label="Days in the DY window">${DY_OPTS.map(n => `<button data-dy="${n}" aria-pressed="${S.dyDays === n}">${n}</button>`).join('')}</div></div>
       <p class="muted sm" style="margin-top:6px">The header's DY number counts the last ${S.dyDays === 1 ? 'day (today)' : `${S.dyDays} days, today included,`} against ${S.dyDays === 1 ? 'one day\'s' : `${S.dyDays} days'`} share of the weekly target, so a rest day carries over. Set it to how often you train: 2 for every other day, 3 for every third.</p>
@@ -1461,7 +1490,7 @@ function wire() {
     render();
   });
   document.addEventListener('click', async e => {
-    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus],[data-grp]');
+    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus],[data-grp],[data-spw]');
     if (!a || a.closest('dialog')) return;
     if (a.dataset.open) { openEx(a.dataset.open); return; }
     if (a.dataset.pick) { setPick(a.dataset.m, a.dataset.pick); S.slot = a.dataset.m; renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return; }
@@ -1473,11 +1502,13 @@ function wire() {
     }
     if (a.dataset.edit) { const l = S.logs.find(x => x.id === a.dataset.edit); if (l) openEditor(l); return; }
     if (a.dataset.grp) {
-      const k = a.dataset.grp, on = S.sess && S.sess.g === k;
+      const k = a.dataset.grp, on = S.sess && S.sess.g === k && S.sess.day === dayKey(new Date());
+      if (!on && S.group && !S.group.lists[k].length) { toast(`${groupName(k)} is done for today`); return; }
       S.sess = on ? null : { day: dayKey(new Date()), g: k }; setMeta('sess', S.sess);
       S.slot = null; changed(); renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return;
     }
     if (a.dataset.ramp) { S.ramp = +a.dataset.ramp; setMeta('ramp', S.ramp); changed(); render(); return; }
+    if (a.dataset.spw) { const n = +a.dataset.spw; if (SPW_OPTS.includes(n)) { S.spw = n; setMeta('spw', n); changed(); render(); } return; }
     if (a.dataset.dy) { const n = +a.dataset.dy; if (DY_OPTS.includes(n)) { S.dyDays = n; setMeta('dyDays', n); render(); } return; }
     if (a.dataset.range) { S.logShowAll = a.dataset.range === 'all'; renderLog(); return; }
     if (a.dataset.gsel) {
@@ -1505,6 +1536,7 @@ function wire() {
       case 'half': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (halfOn(inp.w) ? -HALF : HALF)).toFixed(2)); showW(inp.w); } break;
       case 'r-': case 'r+': if (!it) break; { const inp = inputsFor(it); inp.r = Math.max(0, inp.r + (a.dataset.a === 'r+' ? 1 : -1) * (cur.timed ? 5 : 1)); $('#inR').value = inp.r; } break;
       case 'log': if (it) await logSet(it); break;
+      case 'nextp': { const P = S.prio || []; if (P[0]) showSlot(P[0].m, 'in-r'); break; }
       case 'skiprest': if (it) { stopRest(it.ex); renderWorkout(); toast('Rest skipped'); } break;
       case 'resetTargets': S.targets = {}; S.focus = {}; setMeta('targets', {}); setMeta('focus', {}); changed(); renderPlan(); renderHeader(); toast('Targets reset to the plan defaults'); break;
       case 'add': openEditor(null); break;

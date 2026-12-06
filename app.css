@@ -377,3 +377,4 @@ ol.cues li{font-size:14px}
 .sess .seg button+button{border-left:1px solid var(--line)}
 .sess .seg button small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .sess p{margin:5px 2px 0}
+.sess .seg button.done:not([aria-pressed="true"]){color:var(--ok)}

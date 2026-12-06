@@ -14,8 +14,8 @@ Use **Data → Export everything** now and then for a backup zip.
 
 ## Tabs
 
-- **Workout**: today's muscle group on top (Push · Pull & abs · Legs; see *Session groups*), then one page per priority muscle in that
-  group, starting with the muscle that most needs a set. Each page shows the best exercise
+- **Workout**: today's blocks on top (Push · Pull & abs · Legs; see *Sessions*), then one page per muscle in the current block that
+  still needs sets today, starting with the muscle that most needs a set. Each page shows the best exercise
   for that muscle (with its figure or photos and the logger) and up to three other ways to work it, each with a different
   emphasis. Arrows and swipes walk the top 10 muscles; the middle button lists them. The order re-sorts after every set,
   and the page you're on stays put. An exercise you pick or log for a muscle stays its choice for the rest of the day.
@@ -53,10 +53,11 @@ Priorities are muscles, ranked by the value of one more full set. Each priority 
 full set (so compounds win while their other muscles also need work) and up to three alternatives with a different emphasis (`variant`).
 Ties between exercises that do the same work go to your original 16, then common staples, then beginner-level and machine/cable options.
 
-### Session groups
+### Sessions: full body in group blocks
 
-Each session works one group, so related work lands on the same day: presses also load the front delts and triceps, rows the rear
-delts and biceps. Abs go with pull, the lightest group.
+Every session works the whole body, one group at a time. Each muscle's share for the day is its weekly target ÷ sessions a week
+(Plan → Sessions a week, default 5), counted as effective sets (half sets for helper muscles; the focus minimum applies). At 15 sets a
+week and 5 sessions that's 3 sets per muscle per session.
 
 | Group | Muscles |
 |---|---|
@@ -64,14 +65,16 @@ delts and biceps. Abs go with pull, the lightest group.
 | Pull & abs | back, rear delts, biceps, abs (traps, forearms, neck) |
 | Legs | quads, glutes, adductors, hamstrings, calves (abductors, lower back) |
 
-Today's group is the one you picked today (tap it again to hand the choice back); else the group with the most sets to failure logged
-today; else the group with the most open sets (target − effective sets per week over its muscles, times readiness), skipping a group
-trained yesterday. When today's group has nothing left, the pages continue with the group that needs the most. The Plan tab shows the
-weekly set estimate split by group.
+Muscles that work together share a group, so a press's front-delt and triceps work and a row's rear-delt and biceps work land in the
+same block. The Workout tab's top row shows each group's sets done today against its planned sets (✓ when its share is done). The
+current block is the group you picked (until its share is done; tap it again to hand the choice back), else the group of your latest
+set today, else the group with the most open sets. Pages show only that block's muscles still short of today's share. When every
+share is done, they show extra sets ranked by need.
 
-Why this works: split and full-body routines grow muscle alike when weekly sets match ([Ramos-Campo 2024](https://pubmed.ncbi.nlm.nih.gov/38595233/)),
-so what matters is per-session volume. At about 15 sets per muscle a week and ~11 useful sets per muscle per session, each muscle needs
-about two sessions a week. Five sessions a week cycles the three groups about 1⅔ times, about 9 sets per muscle per session.
+Why: split and full-body routines grow muscle alike when weekly sets match ([Ramos-Campo 2024](https://pubmed.ncbi.nlm.nih.gov/38595233/)),
+and returns per session diminish, flattening out at about 11 fractional sets per muscle per session
+([Remmert 2025](https://sportrxiv.org/index.php/server/preprint/view/537), preprint). Spreading each muscle over every session keeps
+per-session volume low (3 sets) for the same weekly total.
 
 ### Parts of a muscle
 
