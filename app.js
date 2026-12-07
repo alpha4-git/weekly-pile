@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.11.0';
+const APP_VERSION = '1.12.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -894,6 +894,23 @@ function groupsLine(est) {
   const G = est.groups || {}, per = k => Math.round((G[k] || 0) / S.spw);
   return `By group: ${GROUPS.map(g => `${g.name} ${G[g.k] || 0}`).join(' · ')}${G.other ? ` · other ${G.other}` : ''} sets a week; at ${S.spw} sessions a week, about ${GROUPS.map(g => per(g.k)).join(' + ')} sets a session.`;
 }
+function sessionNote() {
+  const g = S.group; if (!g) return '';
+  const nm = g.k ? groupName(g.k) : '';
+  return g.why === 'done' ? 'Today\'s share is done for every group. These are extra sets, ranked by need.'
+    : g.why === 'picked' ? `${nm} picked. Tap it again to let the app choose.`
+    : g.why === 'current' ? `Finish today's ${nm} sets, then the next group.`
+    : g.why === 'next' ? `Next block: ${nm}, the most open sets left.`
+    : `Start with ${nm}, the most open sets; the other groups follow.`;
+}
+// The row under the header bar: today's group blocks on the Workout view, else the view's name with a way back; the menu sits at its end.
+const VIEW_NAMES = { workout: 'Workout', log: 'Log', goals: 'Goals', plan: 'Plan', data: 'Data' };
+function renderToolrow() {
+  $('#toolLeft').innerHTML = S.view === 'workout' ? sessionBarHTML()
+    : `<button type="button" class="back" data-view="workout" aria-label="Back to Workout">‹</button><span class="vt">${VIEW_NAMES[S.view]}</span>`;
+  document.querySelectorAll('#menu [data-view]').forEach(b => b.setAttribute('aria-current', b.dataset.view === S.view ? 'page' : 'false'));
+}
+function menuOpen(on) { $('#menu').hidden = !on; $('#menuBtn').setAttribute('aria-expanded', String(on)); }
 function sessionBarHTML() {
   const g = S.group; if (!g) return '';
   const G = estimate().groups || {};
@@ -901,13 +918,7 @@ function sessionBarHTML() {
     const done = !g.lists[x.k].length, n = g.sets[x.k] || 0, plan = Math.round((G[x.k] || 0) / S.spw);
     return `<button type="button" data-grp="${x.k}" aria-pressed="${x.k === g.k}"${done ? ' class="done"' : ''}>${esc(x.name)}<small class="num">${done ? '✓ ' : ''}${n} / ${plan}</small></button>`;
   }).join('');
-  const nm = g.k ? groupName(g.k) : '';
-  const note = g.why === 'done' ? 'Today\'s share is done for every group. These are extra sets, ranked by need.'
-    : g.why === 'picked' ? `${nm} picked. Tap it again to let the app choose.`
-    : g.why === 'current' ? `Finish today's ${nm} sets, then the next group.`
-    : g.why === 'next' ? `Next block: ${nm}, the most open sets left.`
-    : `Start with ${nm}, the most open sets; the other groups follow.`;
-  return `<div class="sess"><div class="seg" role="group" aria-label="Today's blocks">${btns}</div><p class="muted sm">${esc(note)}</p></div>`;
+  return `<div class="seg sess" role="group" aria-label="Today's blocks" title="${esc(sessionNote())}">${btns}</div>`;
 }
 function showSlot(m, anim) { S.slot = m; S.view = 'workout'; render(anim); window.scrollTo({ top: 0 }); }
 function openEx(id) {           // from the library: show it as the way to work its main muscle
@@ -926,6 +937,7 @@ function go(dir) {
 }
 function renderJump() {
   const P = S.prio || priorities();
+  $('#jumpNote').textContent = sessionNote();
   $('#jumpList').innerHTML = P.map((x, i) => {
     const n = countToday(x.ex.id), rest = S.rest[x.ex.id];
     const sub = rest && rest.end > Date.now() ? `<span class="rb num" data-rest="${esc(x.ex.id)}">Rest ${fmtClock(rest.end - Date.now())}</span>` : n ? `${n} today` : '';
@@ -1027,7 +1039,7 @@ function renderHeader() {
     $('#prevBtn').disabled = i === 0;
     $('#nextBtn').disabled = i >= 0 && i >= P.length - 1;
   }
-  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === S.view)));
+  renderToolrow();
 }
 const ago = t => { const d = Math.floor((startOfToday() - new Date(t).setHours(0, 0, 0, 0)) / DAY + 0.5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : `${Math.round(d / 7)} weeks ago`; };
 function chipHTML(m, c, s) {
@@ -1041,10 +1053,9 @@ function renderWorkout(anim) {
   if (!S.plan) { page.innerHTML = S.loading ? '<div class="card empty">Loading the plan and exercise library from the site…</div>' : onboardingHTML(); return; }
   S.rank = rank(); S.prio = priorities();
   const slot = currentSlot();
-  if (!slot) { S.cur = null; page.innerHTML = sessionBarHTML() + '<div class="card empty">Nothing to suggest: every target is met, or the Plan tab\'s filters leave no exercises.</div>'; return; }
+  if (!slot) { S.cur = null; page.innerHTML = '<div class="card empty">Nothing to suggest: every target is met, or the Plan tab\'s filters leave no exercises.</div>'; return; }
   S.cur = slot.ex.id;
   renderDetail(slot, anim);
-  page.insertAdjacentHTML('afterbegin', sessionBarHTML());
   prefetchPhotos(S.prio.flatMap(x => [x.ex, ...x.alts.slice(0, 1)]));
   if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { void page.offsetWidth; page.classList.add(anim); }
 }
@@ -1058,7 +1069,7 @@ function prefetchPhotos(exs) {
 function partsHTML(p) {
   if (!p) return '';
   const items = p.list.map(x => `<span${x.k === p.cur ? ' class="on"' : ''}>${esc(x.name)} <b class="num">${x.n}</b></span>`).join('<i>·</i>');
-  return `<span class="parts muted"><span class="k">Parts</span>${items}<span class="pw">full sets, last ${p.span} days · target ${p.list.map(x => Math.round(x.share * 100) + '%').join(' / ')}</span></span>`;
+  return `<span class="parts muted" title="Full sets in the last ${p.span} days; target split ${p.list.map(x => Math.round(x.share * 100) + '%').join(' / ')}"><span class="k">Parts</span>${items}</span>`;
 }
 function renderDetail(slot, anim) {
   const page = $('#page'), e = slot.ex, it = itFor(e), m = slot.m;
@@ -1107,7 +1118,7 @@ function renderDetail(slot, anim) {
   }).join('');
   page.innerHTML = `
     <article class="card">
-      <div class="slot"><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : doneToday ? 'Today\'s share done' : ms && ms.open > 0.001 ? 'Not in this block' : 'On target'}</span><span class="sm2">${esc(muscleName(m))}</span><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
+      <div class="slot"><div class="sh"><span class="sm2">${esc(muscleName(m))}</span><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : doneToday ? 'Today\'s share done' : ms && ms.open > 0.001 ? 'Not in this block' : 'On target'}</span></div><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
         <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>
@@ -1479,10 +1490,13 @@ async function setHidden(id, on) {
   await setMeta('hidden', [...S.hidden]); changed();
 }
 function wire() {
-  document.querySelector('.tabs').addEventListener('click', e => {
+  $('#toolRow').addEventListener('click', e => {
+    if (e.target.closest('#menuBtn')) { menuOpen($('#menu').hidden); return; }
     const b = e.target.closest('[data-view]'); if (!b) return;
-    S.view = b.dataset.view; render(); window.scrollTo({ top: 0 });
+    menuOpen(false); S.view = b.dataset.view; render(); window.scrollTo({ top: 0 });
   });
+  document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#toolRow')) menuOpen(false); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menu').hidden) menuOpen(false); });
   $('#prevBtn').addEventListener('click', () => go(-1));
   $('#nextBtn').addEventListener('click', () => go(+1));
   $('#jumpBtn').addEventListener('click', () => { renderJump(); $('#jumpDlg').showModal(); });

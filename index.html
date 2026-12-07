@@ -25,13 +25,17 @@
     </div>
   </div>
   <div class="bar" aria-hidden="true"><i id="totBar"></i></div>
-  <nav class="tabs" role="tablist" aria-label="Views">
-    <button role="tab" data-view="workout">Workout</button>
-    <button role="tab" data-view="log">Log</button>
-    <button role="tab" data-view="goals">Goals</button>
-    <button role="tab" data-view="plan">Plan</button>
-    <button role="tab" data-view="data">Data</button>
-  </nav>
+  <div class="toolrow" id="toolRow">
+    <div class="tl" id="toolLeft"></div>
+    <button type="button" class="menubtn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <nav class="menu" id="menu" aria-label="Views" hidden>
+      <button type="button" data-view="workout">Workout</button>
+      <button type="button" data-view="log">Log</button>
+      <button type="button" data-view="goals">Goals</button>
+      <button type="button" data-view="plan">Plan</button>
+      <button type="button" data-view="data">Data</button>
+    </nav>
+  </div>
 </header>
 
 <div class="banner" id="updBanner" hidden><span id="updText">An update is ready.</span><button type="button" id="updBtn">Update</button></div>
@@ -53,7 +57,7 @@
 <dialog id="jumpDlg" aria-labelledby="jumpTitle">
   <form method="dialog" class="dlg">
     <div class="dhead"><h2 id="jumpTitle">Top priorities</h2><button value="close" class="x" aria-label="Close">×</button></div>
-    <p class="muted sm" style="margin:0">Best first. Colors show how much each muscle still needs.</p>
+    <p class="muted sm" style="margin:0"><span id="jumpNote"></span> Best first. Colors show how much each muscle still needs.</p>
     <ol id="jumpList" class="jlist"></ol>
   </form>
 </dialog>

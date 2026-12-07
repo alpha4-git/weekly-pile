@@ -12,7 +12,12 @@ It's served by GitHub Pages at https://alpha4-git.github.io/weekly-pile/ and run
 Your targets, exercise library and logged sets are stored in Firefox on the phone. Nothing you log is sent anywhere.
 Use **Data → Export everything** now and then for a backup zip.
 
-## Tabs
+## Views
+
+The app opens on **Workout**. The row under the header holds today's group blocks (Push · Pull & abs · Legs) and the ☰ menu,
+which switches to Log, Goals, Plan or Data; on those views the row shows the view's name and a ‹ back to Workout. The Workout page is
+laid out so the log buttons sit above the bottom bar without scrolling on screens about 700 px tall or more (CSS pixels; most phones
+in a browser). Why the app picked the current block is shown at the top of the priorities list (tap the middle of the bottom bar).
 
 - **Workout**: today's blocks on top (Push · Pull & abs · Legs; see *Sessions*), then one page per muscle in the current block that
   still needs sets today, starting with the muscle that most needs a set. Each page shows the best exercise
@@ -67,7 +72,7 @@ week and 5 sessions that's 3 sets per muscle per session.
 | Legs | quads, glutes, adductors, hamstrings, calves (abductors, lower back) |
 
 Muscles that work together share a group, so a press's front-delt and triceps work and a row's rear-delt and biceps work land in the
-same block. The Workout tab's top row shows each group's sets done today against its planned sets (✓ when its share is done). The
+same block. The row under the header shows each group's sets done today against its planned sets (✓ when its share is done). The
 current block is the group you picked (until its share is done; tap it again to hand the choice back), else the group of your latest
 set today, else the group with the most open sets. Pages show only that block's muscles still short of today's share. When every
 share is done, they show extra sets ranked by need.
