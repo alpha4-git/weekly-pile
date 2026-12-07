@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.13.0';
+const APP_VERSION = '1.14.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -619,9 +619,61 @@ function startRest(it) {
   const now = Date.now();
   S.rest[it.ex] = { start: now, end: now + restSecs(it) * 1000 };
   setMeta('rest', S.rest);
+  restAudioStart(it.ex, restSecs(it));
   tickRest();
 }
-function stopRest(exId) { delete S.rest[exId]; setMeta('rest', S.rest); tickRest(); }
+function stopRest(exId) { delete S.rest[exId]; setMeta('rest', S.rest); restAudioStop(exId); tickRest(); }
+// The beep in the background. A page that's minimized or behind a locked screen gets its timers paused, so the end-of-rest beep
+// is baked into a sound file instead: silence for the length of the rest, then the same two tones as beep(). It starts playing
+// from the Log tap (browsers only start sound from a tap) and keeps going as ordinary media playback while the app is in the
+// background; the phone shows it as playing media, and pausing it there cancels the beep. One file at a time: a newer rest
+// replaces it, and skipping the rest stops it.
+const REST_SR = 8000;   // samples a second: plenty for tones of 880 and 1320 Hz, and 16 KB a second
+let restAudio = null;   // { el, ex, url }
+function restWav(secs) {
+  const B = BEEP, v = S.beepVol / 100, n = Math.ceil((secs + B.gap + B.dur + 0.3) * REST_SR), pcm = new Int16Array(n);
+  const tail = Math.pow(1e-4, (B.gap - B.att) / (B.dur - B.att));
+  const add = (f, t0, peak) => {   // linear attack, then an exponential fade of 80 dB by B.dur, as in tone()
+    const i0 = Math.round(t0 * REST_SR), i1 = Math.min(n, i0 + Math.round((B.dur + 0.05) * REST_SR));
+    for (let i = i0; i < i1; i++) {
+      const t = (i - i0) / REST_SR;
+      const g = t < B.att ? peak * t / B.att : t <= B.dur ? peak * Math.pow(1e-4, (t - B.att) / (B.dur - B.att)) : 0;
+      pcm[i] = clamp(pcm[i] + Math.round(g * 32767 * Math.sin(2 * Math.PI * f * t)), -32768, 32767);
+    }
+  };
+  add(B.f, secs, v); add(B.f * B.ratio, secs + B.gap, v * (1 - tail));
+  const head = new DataView(new ArrayBuffer(44)), str = (o, s) => { for (let i = 0; i < s.length; i++) head.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); head.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true); head.setUint16(22, 1, true); head.setUint32(24, REST_SR, true); head.setUint32(28, REST_SR * 2, true);
+  head.setUint16(32, 2, true); head.setUint16(34, 16, true); str(36, 'data'); head.setUint32(40, n * 2, true);
+  return new Blob([head.buffer, pcm.buffer], { type: 'audio/wav' });
+}
+function restAudioStop(ex) {
+  if (!restAudio || (ex && restAudio.ex !== ex)) return;
+  try { restAudio.el.pause(); restAudio.el.removeAttribute('src'); restAudio.el.load(); } catch (e) {}
+  URL.revokeObjectURL(restAudio.url); restAudio = null;
+  if ('mediaSession' in navigator) try { navigator.mediaSession.playbackState = 'none'; } catch (e) {}
+}
+function restAudioStart(ex, secs) {
+  restAudioStop();
+  if (!S.sound || typeof Audio === 'undefined') return;
+  try {
+    const el = new Audio(), url = URL.createObjectURL(restWav(secs));
+    el.src = url; el.preload = 'auto';
+    restAudio = { el, ex, url };
+    el.addEventListener('ended', () => { if (restAudio && restAudio.el === el) restAudioStop(); });
+    el.addEventListener('pause', () => { if (restAudio && restAudio.el === el && !el.ended) restAudio.paused = true; });   // paused from the phone's media controls
+    const p = el.play();
+    if (p && p.catch) p.catch(() => { if (restAudio && restAudio.el === el) restAudioStop(); });   // not allowed to play: the in-app beep still works
+    if ('mediaSession' in navigator) {
+      const e = S.ex.get(ex);
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Resting · ' + (e ? e.name : 'set'), artist: 'Weekly Pile', album: `Beeps in ${fmtClock(secs * 1000)}` });
+      navigator.mediaSession.playbackState = 'playing';
+      for (const a of ['pause', 'stop']) try { navigator.mediaSession.setActionHandler(a, () => restAudioStop()); } catch (e) {}
+    }
+  } catch (e) { restAudioStop(); }
+}
+const restAudioBeeps = ex => !!(restAudio && restAudio.ex === ex && !restAudio.paused && !restAudio.el.paused);
 async function holdScreen(on) {
   try {
     if (on && !wake && navigator.wakeLock && document.visibilityState === 'visible') { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
@@ -633,7 +685,7 @@ async function holdScreen(on) {
 // The peak is the volume setting, as a share of full scale (100% = 1.0). The first tone is still ringing at −34 dB
 // when the second starts, so the second peaks that much lower (−0.18 dB) and the two together never pass the setting.
 // It plays through headphones when they're connected. Browsers only allow sound after a tap, so the audio is
-// unlocked on the first tap (and on every Log tap); a page in the background can't play it.
+// unlocked on the first tap (and on every Log tap). A page in the background can't run it; see restWav for that case.
 let actx = null;
 function audioUnlock() {
   try {
@@ -667,7 +719,7 @@ function tickRest() {
   for (const [ex, r] of Object.entries(S.rest)) if (r.end <= now) { finished.push(ex); if (now - r.end < 5000) late = false; delete S.rest[ex]; }
   if (finished.length) {
     setMeta('rest', S.rest);
-    if (!late) beep();          // no beep for a rest that ended while the app was in the background
+    if (!late && !finished.some(restAudioBeeps)) beep();   // the sound file beeps for its own rest; no beep for a rest that ended long ago
     if (navigator.vibrate) try { navigator.vibrate([250, 120, 250]); } catch (e) {}
     const names = finished.map(x => (S.ex.get(x) || {}).short || x).join(', ');
     toast(`Rest done · ${names}`, 3000);
@@ -1616,7 +1668,7 @@ function wire() {
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
-    if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } return; }
+    if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } else restAudioStop(); return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
     if (t.id === 'gainVol' || t.id === 'ballMm') {
       const v = parseFloat(t.value), ok = t.id === 'ballMm' ? ballOk(v) : rateOk(v);
