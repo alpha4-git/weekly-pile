@@ -105,8 +105,9 @@ when it's logged, so later setting changes never rewrite history.
 
 - Rate: **100 cm³ a week** (Data → Muscle jar → Muscle gain). Resistance training added 1.11 kg of skeletal muscle over about
   10.5 weeks on average in healthy adult men averaging 23.5 years ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)):
-  1110 g ÷ 10.5 ≈ 106 g a week, ÷ 1.06 g/cm³ (muscle) ≈ 100 cm³. Fat-free mass (1.56 kg) is higher because it also counts water,
-  stored carbohydrate and other non-fat tissue, so it isn't used.
+  1110 g ÷ 10.5 ≈ 106 g a week, ÷ 1.06 g/cm³ ≈ 100 cm³. Skeletal muscle mass is whole wet muscle (about 75% water, with its glycogen),
+  and 1.06 g/cm³ is the density of that whole tissue, so the result is the volume of muscle added. Fat-free mass (1.56 kg) is higher
+  because it also counts bone, organs, blood and water outside the muscles, so it isn't used.
 - Per set: the week's volume ÷ the plan's weekly set estimate (W), so a full week of the plan earns the rate and more sets don't earn
   more. Benito found more sets per workout went with smaller whole-body gains, so the jar gives no credit for extra volume.
 - Balls: cm³ ÷ one ball's volume (π/6 × d³; default 19.8 mm = 0.78 in = 4.07 cm³; Data → Muscle jar → Ball diameter), shown to two
