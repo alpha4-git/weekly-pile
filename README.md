@@ -106,8 +106,10 @@ Each set to failure saves its own estimate (`mv`, cm³) when it's logged, so lat
   3.3 sessions a week, about 53 sets a week ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)): 1530 g ÷ 10.4 ≈ **147 g a week**.
 - Shape: growth rises with the square root of weekly sets (Pelland 2024's best fit), so the week's gain at W sets is `rate × √(W ÷ 53)`,
   and one set is `rate ÷ √(53 × W)` grams. W is the plan's weekly set estimate when the set is logged.
-- Volume = grams ÷ 1.06 g/cm³ (muscle). Jar mass = volume × the jar material's density (Data → Muscle jar; default 1.06). To measure it,
-  weigh a lump, drop it in water in a measuring cup, and divide the grams by the mL the water rises.
+- Volume = grams ÷ 1.06 g/cm³ (muscle). Data → Muscle jar → *Jar fills with* picks what the jar line shows next to the volume:
+  - **Material (g):** volume × the material's density (default 1.06). To measure it, weigh a lump, drop it in water in a measuring cup,
+    and divide the grams by the mL the water rises.
+  - **Balls:** volume ÷ one ball's volume (π/6 × d³; default 25 mm = 8.2 cm³), to two decimals; round at the end of the day.
 - The rate is a study average; gains slow with training age, so lower it over time (Data → Muscle jar). A change only affects sets
   logged afterwards. Sets to failure saved without an estimate (logged before 1.5, or imported from an older backup) get one when the app
   opens, at the rate and plan then in force, and wait in the jar like new sets; tick them, or Mark all added if they're already in.

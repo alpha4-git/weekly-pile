@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.7.1';
+const APP_VERSION = '1.8.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -201,7 +201,7 @@ const S = {
   ex: new Map(), plans: new Map(), plan: null, logs: [],
   ramp: 1, view: 'workout', cur: null, inputs: {}, editing: null, armed: null, rest: {}, goalSel: 'all', goalRange: 90,
   targets: {}, focus: {}, pool: null, hidden: new Set(), libVersion: 0, est: null, rank: null, libQ: '', openMus: new Set(),
-  slot: null, picks: {}, dyDays: 1, spw: 5, beepVol: 100, jarRho: 1.06, gainRate: 147, jarRows: null,
+  slot: null, picks: {}, dyDays: 1, spw: 5, beepVol: 100, jarRho: 1.06, gainRate: 147, jarUnit: 'g', ballMm: 25, jarRows: null,
 };
 const DY_OPTS = [1, 2, 3, 4, 5];   // days in the DY window of the header counter
 const volOk = v => Number.isInteger(v) && v >= 5 && v <= 100 && v % 5 === 0;   // beep peak, % of full scale
@@ -214,6 +214,11 @@ const GAIN_REF_SETS = 53, MUSCLE_RHO = 1.06;
 const rhoOk = v => Number.isFinite(v) && v >= 0.1 && v <= 25, rateOk = v => Number.isFinite(v) && v >= 0 && v <= 1000;
 const setGainVol = W => +(S.gainRate / Math.sqrt(GAIN_REF_SETS * (W > 0 ? W : GAIN_REF_SETS)) / MUSCLE_RHO).toFixed(3);   // cm³ for one set
 const fmtV = v => (Math.round(v * 10) / 10).toFixed(1);
+// The jar can fill with a material weighed out (grams = cm³ × its density) or with balls counted by volume (cm³ ÷ one ball's volume,
+// shown to two decimals; round at the end of the day).
+const ballOk = v => Number.isFinite(v) && v >= 5 && v <= 200;
+const ballVol = () => Math.PI / 6 * Math.pow(S.ballMm / 10, 3);   // cm³
+const jarAmt = v => S.jarUnit === 'ball' ? { n: (v / ballVol()).toFixed(2), u: 'balls', long: 'balls' } : { n: fmtV(v * S.jarRho), u: 'g', long: 'grams of jar material' };
 function validPool(p) {
   const d = { levels: { beginner: true, intermediate: true, expert: false }, equip: {} };
   if (!p || typeof p !== 'object') return d;
@@ -244,6 +249,8 @@ async function loadAll() {
   S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
   S.beepVol = volOk(m.beepVol) ? m.beepVol : 100;
   S.jarRho = rhoOk(m.jarRho) ? m.jarRho : 1.06;
+  S.jarUnit = m.jarUnit === 'ball' ? 'ball' : 'g';
+  S.ballMm = ballOk(m.ballMm) ? m.ballMm : 25;
   S.gainRate = rateOk(m.gainRate) ? m.gainRate : 147;
   S.picks = m.picks && m.picks.day === dayKey(new Date()) && typeof m.picks.p === 'object' ? m.picks.p : {};   // exercise choices last for the day
   S.sess = m.sess && m.sess.day === dayKey(new Date()) && GROUPS.some(g => g.k === m.sess.g) ? m.sess : null;   // a group picked by hand lasts for the day
@@ -451,7 +458,7 @@ function classify(entries) {
       case 'log': got.logs.push(validLog(o)); break;
       case 'settings': got.settings = {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
-        beepVol: volOk(o.beepVol) ? o.beepVol : null, jarRho: rhoOk(+o.jarRho) ? +o.jarRho : null, gainRate: rateOk(+o.gainRate) ? +o.gainRate : null,
+        beepVol: volOk(o.beepVol) ? o.beepVol : null, jarRho: rhoOk(+o.jarRho) ? +o.jarRho : null, jarUnit: o.jarUnit === 'ball' || o.jarUnit === 'g' ? o.jarUnit : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainRate: rateOk(+o.gainRate) ? +o.gainRate : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
         pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
       }; break;
@@ -501,6 +508,8 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     if (st.spw) { S.spw = st.spw; await setMeta('spw', S.spw); }
     if (st.beepVol) { S.beepVol = st.beepVol; await setMeta('beepVol', S.beepVol); }
     if (st.jarRho) { S.jarRho = st.jarRho; await setMeta('jarRho', S.jarRho); }
+    if (st.jarUnit) { S.jarUnit = st.jarUnit; await setMeta('jarUnit', S.jarUnit); }
+    if (st.ballMm) { S.ballMm = st.ballMm; await setMeta('ballMm', S.ballMm); }
     if (st.gainRate != null) { S.gainRate = st.gainRate; await setMeta('gainRate', S.gainRate); }
     if (st.targets) { S.targets = st.targets; await setMeta('targets', S.targets); }
     if (st.focus) { S.focus = st.focus; await setMeta('focus', S.focus); }
@@ -574,7 +583,7 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
-  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, jarRho: S.jarRho, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
+  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, jarRho: S.jarRho, jarUnit: S.jarUnit, ballMm: S.ballMm, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `weekly-pile-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
@@ -950,7 +959,9 @@ const jarLogs = () => S.logs.filter(l => l.mv > 0);   // sets to failure logged 
 const sumV = ls => ls.reduce((a, l) => a + l.mv, 0);
 function jarRateLine() {
   const W = S.plan ? setTotals().W : 0, v = setGainVol(W);
-  return `At ${W ? `your plan's ${W} sets a week` : `${GAIN_REF_SETS} sets a week`}: ${fmtV(v)} cm³ of muscle per set, ${fmtV(v * S.jarRho)} g of jar material.`;
+  const a = jarAmt(v);
+  return `At ${W ? `your plan's ${W} sets a week` : `${GAIN_REF_SETS} sets a week`}: ${fmtV(v)} cm³ of muscle per set, ${a.n} ${a.long}` +
+    (S.jarUnit === 'ball' ? `. One ${fmtW(S.ballMm)} mm ball is ${fmtV(ballVol())} cm³, about ${(ballVol() / v).toFixed(1)} sets.` : '.');
 }
 // Header line: today's estimated muscle as volume, and the jar-material mass that volume needs. JAR is orange while any set is still to add.
 function renderJarLine() {
@@ -958,8 +969,9 @@ function renderJarLine() {
   const pending = js.some(l => !l.jar), done = today.length && today.every(l => l.jar);
   const b = $('#jarBox');
   b.hidden = !js.length && !S.plan;
-  b.innerHTML = `<span class="jk${pending ? ' due' : ''}">Jar</span><span class="num"><b>+${fmtV(v)}</b> cm³ · <b>${fmtV(v * S.jarRho)}</b> g${done ? ' ✓' : ''}</span>`;
-  b.setAttribute('aria-label', `Muscle jar: today ${fmtV(v)} cubic centimetres, ${fmtV(v * S.jarRho)} grams of jar material${pending ? ', some sets still to add' : ''}. Tap for details.`);
+  const a = jarAmt(v);
+  b.innerHTML = `<span class="jk${pending ? ' due' : ''}">Jar</span><span class="num"><b>+${fmtV(v)}</b> cm³ · <b>${a.n}</b> ${a.u}${done ? ' ✓' : ''}</span>`;
+  b.setAttribute('aria-label', `Muscle jar: today ${fmtV(v)} cubic centimetres, ${a.n} ${a.long}${pending ? ', some sets still to add' : ''}. Tap for details.`);
 }
 function openJar() {
   const t0 = startOfToday();
@@ -969,18 +981,18 @@ function openJar() {
 function renderJar() {
   const js = jarLogs(), t0 = startOfToday(), rho = S.jarRho;
   const today = js.filter(l => l.t >= t0), pend = js.filter(l => !l.jar);
-  const vm = v => `<td class="num">${fmtV(v)}</td><td class="num">${fmtV(v * rho)}</td>`;
+  const vm = v => `<td class="num">${fmtV(v)}</td><td class="num">${jarAmt(v).n}</td>`;
   const rows = S.jarRows.map(id => S.logs.find(l => l.id === id)).filter(Boolean);
   const days = new Map(); for (const l of rows) { const k = dayKey(new Date(l.t)); if (!days.has(k)) days.set(k, []); days.get(k).push(l); }
   let list = '';
   for (const [, ls] of days) list += `<h3>${esc(fmtDay(new Date(ls[0].t)))}</h3>` + ls.map(l => { const e = S.ex.get(l.ex);
-    return `<label class="jrow"><input type="checkbox" data-jar="${esc(l.id)}" ${l.jar ? 'checked' : ''}><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm">${esc(e ? e.name : l.ex)}</span><span class="num">${fmtV(l.mv)} cm³ · ${fmtV(l.mv * rho)} g</span></label>`; }).join('');
-  $('#jarBody').innerHTML = `<table class="ntab jtab"><thead><tr><th></th><th>Sets</th><th>cm³</th><th>grams</th></tr></thead><tbody>
+    return `<label class="jrow"><input type="checkbox" data-jar="${esc(l.id)}" ${l.jar ? 'checked' : ''}><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm">${esc(e ? e.name : l.ex)}</span><span class="num">${fmtV(l.mv)} cm³ · ${jarAmt(l.mv).n} ${jarAmt(l.mv).u}</span></label>`; }).join('');
+  $('#jarBody').innerHTML = `<table class="ntab jtab"><thead><tr><th></th><th>Sets</th><th>cm³</th><th>${S.jarUnit === 'ball' ? 'balls' : 'grams'}</th></tr></thead><tbody>
       <tr><th>Today</th><td class="num">${today.length}</td>${vm(sumV(today))}</tr>
       <tr><th>To add</th><td class="num">${pend.length}</td>${vm(sumV(pend))}</tr>
       <tr><th>Total</th><td class="num">${js.length}</td>${vm(sumV(js))}</tr></tbody></table>
     ${rows.length ? `<div class="jhead"><span class="muted sm">Tick a set once it's in the jar.</span>${pend.length ? '<button type="button" class="btn" data-jarall>Mark all added</button>' : ''}</div><div class="jarlist">${list}</div>` : '<p class="muted sm">No sets waiting.</p>'}
-    <p class="muted sm">Total is ${fmtV(sumV(js) * MUSCLE_RHO)} g of estimated muscle since the jar started. Jar material at ${rho} g/cm³; change it, or the gain rate, in Data → Muscle jar.</p>`;
+    <p class="muted sm">Total is ${fmtV(sumV(js) * MUSCLE_RHO)} g of estimated muscle since the jar started. ${S.jarUnit === 'ball' ? `Balls of ${fmtW(S.ballMm)} mm, ${fmtV(ballVol())} cm³ each; round at the end of the day.` : `Jar material at ${rho} g/cm³.`} Change it, or the gain rate, in Data → Muscle jar.</p>`;
 }
 // Sets to failure saved without an estimate (logged before the jar existed, or imported from an older backup) get one at the
 // current rate and plan, saved to the set, and wait in the jar like new sets.
@@ -1408,10 +1420,13 @@ async function renderData() {
       <p class="muted" style="font-size:13px">Updates download in the background and only switch over when you tap Install update.</p>
     </div>
     <div class="card sec"><h3>Muscle jar</h3>
-      <div class="row2"><label class="fld">Jar material density (g/cm³)<input id="jarRho" type="number" inputmode="decimal" min="0.1" max="25" step="0.01" value="${S.jarRho}"></label>
+      <div class="lhead"><span>Jar fills with</span><div class="seg" role="group" aria-label="Jar fills with"><button data-jarunit="g" aria-pressed="${S.jarUnit === 'g'}">Material (g)</button><button data-jarunit="ball" aria-pressed="${S.jarUnit === 'ball'}">Balls</button></div></div>
+      <div class="row2" style="margin-top:10px">${S.jarUnit === 'ball'
+        ? `<label class="fld">Ball diameter (mm)<input id="ballMm" type="number" inputmode="decimal" min="5" max="200" step="0.5" value="${S.ballMm}"></label>`
+        : `<label class="fld">Jar material density (g/cm³)<input id="jarRho" type="number" inputmode="decimal" min="0.1" max="25" step="0.01" value="${S.jarRho}"></label>`}
         <label class="fld">Gain rate (g/week at ${GAIN_REF_SETS} sets)<input id="gainRate" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${S.gainRate}"></label></div>
       <p class="muted" style="font-size:13px">${jarRateLine()}</p>
-      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards; sets logged before the jar existed got the rate in force when the app first opened with it. To measure your material: weigh a lump, drop it into water in a measuring cup, and divide the grams by the mL the water rose.</p>
+      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards; sets logged before the jar existed got the rate in force when the app first opened with it. ${S.jarUnit === 'ball' ? 'Balls are counted by volume to two decimals; round at the end of the day. Measure a ball across with a ruler or calipers.' : 'To measure your material: weigh a lump, drop it into water in a measuring cup, and divide the grams by the mL the water rose.'}</p>
     </div>
     <div class="card sec"><h3>Rest timer</h3>
       <label class="tog"><input type="checkbox" id="soundOn" ${S.sound ? 'checked' : ''}> Beep when a rest ends</label>
@@ -1504,7 +1519,7 @@ function wire() {
     render();
   });
   document.addEventListener('click', async e => {
-    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus],[data-grp],[data-spw]');
+    const a = e.target.closest('[data-a],[data-edit],[data-ramp],[data-dy],[data-range],[data-gsel],[data-grange],[data-open],[data-pick],[data-hide],[data-unhide],[data-lvl],[data-eq],[data-mus],[data-grp],[data-spw],[data-jarunit]');
     if (!a || a.closest('dialog')) return;
     if (a.dataset.open) { openEx(a.dataset.open); return; }
     if (a.dataset.pick) { setPick(a.dataset.m, a.dataset.pick); S.slot = a.dataset.m; renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return; }
@@ -1522,6 +1537,7 @@ function wire() {
       S.slot = null; changed(); renderWorkout('in-r'); renderHeader(); window.scrollTo({ top: 0 }); return;
     }
     if (a.dataset.ramp) { S.ramp = +a.dataset.ramp; setMeta('ramp', S.ramp); changed(); render(); return; }
+    if (a.dataset.jarunit) { S.jarUnit = a.dataset.jarunit === 'ball' ? 'ball' : 'g'; setMeta('jarUnit', S.jarUnit); renderData(); renderHeader(); return; }
     if (a.dataset.spw) { const n = +a.dataset.spw; if (SPW_OPTS.includes(n)) { S.spw = n; setMeta('spw', n); changed(); render(); } return; }
     if (a.dataset.dy) { const n = +a.dataset.dy; if (DY_OPTS.includes(n)) { S.dyDays = n; setMeta('dyDays', n); render(); } return; }
     if (a.dataset.range) { S.logShowAll = a.dataset.range === 'all'; renderLog(); return; }
@@ -1589,9 +1605,9 @@ function wire() {
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
     if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
-    if (t.id === 'jarRho' || t.id === 'gainRate') {
-      const v = parseFloat(t.value), ok = t.id === 'jarRho' ? rhoOk(v) : rateOk(v);
-      if (!ok) { toast(t.id === 'jarRho' ? 'Density must be 0.1–25 g/cm³' : 'Rate must be 0–1000 g a week'); t.value = S[t.id]; return; }
+    if (t.id === 'jarRho' || t.id === 'gainRate' || t.id === 'ballMm') {
+      const v = parseFloat(t.value), ok = t.id === 'jarRho' ? rhoOk(v) : t.id === 'ballMm' ? ballOk(v) : rateOk(v);
+      if (!ok) { toast(t.id === 'jarRho' ? 'Density must be 0.1–25 g/cm³' : t.id === 'ballMm' ? 'Diameter must be 5–200 mm' : 'Rate must be 0–1000 g a week'); t.value = S[t.id]; return; }
       S[t.id] = Math.round(v * 100) / 100; setMeta(t.id, S[t.id]); renderData(); renderHeader(); return;
     }
     if (t.id === 'planSel') { const p = S.plans.get(t.value); if (p) { S.plan = p; setMeta('currentPlan', p.id); changed(); toast(`"${p.name}" is now current`); render(); } }
