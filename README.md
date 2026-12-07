@@ -100,17 +100,21 @@ focus minimums belong to small muscles, so their isolation exercises rise to the
 
 ### Muscle jar estimate
 
-Each set to failure saves its own estimate (`mv`, cm³) when it's logged, so later setting changes never rewrite history.
+The jar counts skeletal-muscle volume, as if clay were added to your body. Each set to failure saves its own estimate (`mv`, cm³)
+when it's logged, so later setting changes never rewrite history.
 
-- Anchor: resistance training added 1.53 kg of lean mass over about 10.4 weeks on average in healthy adult men, at about 16 sets a session and
-  3.3 sessions a week, about 53 sets a week ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)): 1530 g ÷ 10.4 ≈ **147 g a week**.
-- Shape: growth rises with the square root of weekly sets (Pelland 2024's best fit), so the week's gain at W sets is `rate × √(W ÷ 53)`,
-  and one set is `rate ÷ √(53 × W)` grams. W is the plan's weekly set estimate when the set is logged.
-- Volume = grams ÷ 1.06 g/cm³ (muscle). The jar fills with balls earned by volume: cm³ ÷ one ball's volume (π/6 × d³; default
-  19.8 mm = 0.78 in = 4.07 cm³; Data → Muscle jar → Ball diameter), shown to two decimals; round at the end of the day.
-- The rate is a study average; gains slow with training age, so lower it over time (Data → Muscle jar). A change only affects sets
-  logged afterwards. Sets to failure saved without an estimate (logged before 1.5, or imported from an older backup) get one when the app
-  opens, at the rate and plan then in force, and wait in the jar like new sets; tick them, or Mark all added if they're already in.
+- Rate: **100 cm³ a week** (Data → Muscle jar → Muscle gain). Resistance training added 1.11 kg of skeletal muscle over about
+  10.5 weeks on average in healthy adult men averaging 23.5 years ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)):
+  1110 g ÷ 10.5 ≈ 106 g a week, ÷ 1.06 g/cm³ (muscle) ≈ 100 cm³. Fat-free mass (1.56 kg) is higher because it also counts water,
+  stored carbohydrate and other non-fat tissue, so it isn't used.
+- Per set: the week's volume ÷ the plan's weekly set estimate (W), so a full week of the plan earns the rate and more sets don't earn
+  more. Benito found more sets per workout went with smaller whole-body gains, so the jar gives no credit for extra volume.
+- Balls: cm³ ÷ one ball's volume (π/6 × d³; default 19.8 mm = 0.78 in = 4.07 cm³; Data → Muscle jar → Ball diameter), shown to two
+  decimals; round at the end of the day.
+- The rate is a study average for mostly young men over about 10 weeks; gains slow with training age, so lower it over time. A change
+  only affects sets logged afterwards. Sets to failure saved without an estimate (logged before 1.5, or imported from an older backup)
+  get one when the app opens. 1.10 recomputed every earlier set once under this formula (they had used 147 g a week of fat-free mass,
+  scaled by √(W ÷ 53)); jar ticks were kept.
 
 ## Files
 

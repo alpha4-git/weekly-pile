@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.10.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -201,7 +201,7 @@ const S = {
   ex: new Map(), plans: new Map(), plan: null, logs: [],
   ramp: 1, view: 'workout', cur: null, inputs: {}, editing: null, armed: null, rest: {}, goalSel: 'all', goalRange: 90,
   targets: {}, focus: {}, pool: null, hidden: new Set(), libVersion: 0, est: null, rank: null, libQ: '', openMus: new Set(),
-  slot: null, picks: {}, dyDays: 1, spw: 5, beepVol: 100, gainRate: 147, ballMm: 19.8, jarRows: null,
+  slot: null, picks: {}, dyDays: 1, spw: 5, beepVol: 100, gainVol: 100, ballMm: 19.8, jarRows: null,
 };
 const DY_OPTS = [1, 2, 3, 4, 5];   // days in the DY window of the header counter
 const volOk = v => Number.isInteger(v) && v >= 5 && v <= 100 && v % 5 === 0;   // beep peak, % of full scale
@@ -210,9 +210,9 @@ const volLabel = v => `${v}% (${v === 100 ? '0' : '−' + (-20 * Math.log10(v / 
 // healthy adult men), at about 16 sets a session and 3.3 sessions a week, about 53 sets a week: 1530 ÷ 10.4 ≈ 147 g a week. Growth rises
 // with the square root of weekly sets (Pelland 2024's best fit), so at W sets a week the week's gain is rate × √(W ÷ 53) and each set
 // is rate ÷ √(53 W) grams. Muscle is about 1.06 g/cm³. Each set saves its own estimate (log.mv) when it's logged.
-const GAIN_REF_SETS = 53, MUSCLE_RHO = 1.06;
+const FALLBACK_SETS = 53, JAR_MODEL = 2;   // weekly sets to assume with no plan (Benito 2020's typical week); version of the formula below
 const rateOk = v => Number.isFinite(v) && v >= 0 && v <= 1000;
-const setGainVol = W => +(S.gainRate / Math.sqrt(GAIN_REF_SETS * (W > 0 ? W : GAIN_REF_SETS)) / MUSCLE_RHO).toFixed(3);   // cm³ for one set
+const setGainVol = W => +(S.gainVol / (W > 0 ? W : FALLBACK_SETS)).toFixed(3);   // cm³ for one set: the week's muscle volume ÷ the plan's weekly sets
 const fmtV = v => (Math.round(v * 10) / 10).toFixed(1);
 // The jar fills with balls earned by volume: cm³ ÷ one ball's volume, shown to two decimals; round at the end of the day.
 const ballOk = v => Number.isFinite(v) && v >= 5 && v <= 200;
@@ -248,7 +248,8 @@ async function loadAll() {
   S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
   S.beepVol = volOk(m.beepVol) ? m.beepVol : 100;
   S.ballMm = ballOk(m.ballMm) ? m.ballMm : 19.8;   // 0.78 in
-  S.gainRate = rateOk(m.gainRate) ? m.gainRate : 147;
+  S.gainVol = rateOk(m.gainVol) ? m.gainVol : 100;   // cm³ of skeletal muscle a week
+  S.jarModel = m.jarModel || 1;
   S.picks = m.picks && m.picks.day === dayKey(new Date()) && typeof m.picks.p === 'object' ? m.picks.p : {};   // exercise choices last for the day
   S.sess = m.sess && m.sess.day === dayKey(new Date()) && GROUPS.some(g => g.k === m.sess.g) ? m.sess : null;   // a group picked by hand lasts for the day
 }
@@ -455,7 +456,7 @@ function classify(entries) {
       case 'log': got.logs.push(validLog(o)); break;
       case 'settings': got.settings = {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
-        beepVol: volOk(o.beepVol) ? o.beepVol : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainRate: rateOk(+o.gainRate) ? +o.gainRate : null,
+        beepVol: volOk(o.beepVol) ? o.beepVol : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainVol: rateOk(+o.gainVol) ? +o.gainVol : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
         pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
       }; break;
@@ -505,7 +506,7 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     if (st.spw) { S.spw = st.spw; await setMeta('spw', S.spw); }
     if (st.beepVol) { S.beepVol = st.beepVol; await setMeta('beepVol', S.beepVol); }
     if (st.ballMm) { S.ballMm = st.ballMm; await setMeta('ballMm', S.ballMm); }
-    if (st.gainRate != null) { S.gainRate = st.gainRate; await setMeta('gainRate', S.gainRate); }
+    if (st.gainVol != null) { S.gainVol = st.gainVol; await setMeta('gainVol', S.gainVol); }
     if (st.targets) { S.targets = st.targets; await setMeta('targets', S.targets); }
     if (st.focus) { S.focus = st.focus; await setMeta('focus', S.focus); }
     if (st.pool) { S.pool = st.pool; await setMeta('pool', S.pool); }
@@ -578,7 +579,7 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
-  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, ballMm: S.ballMm, gainRate: S.gainRate, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
+  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `weekly-pile-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
@@ -954,7 +955,7 @@ const jarLogs = () => S.logs.filter(l => l.mv > 0);   // sets to failure logged 
 const sumV = ls => ls.reduce((a, l) => a + l.mv, 0);
 function jarRateLine() {
   const W = S.plan ? setTotals().W : 0, v = setGainVol(W);
-  return `At ${W ? `your plan's ${W} sets a week` : `${GAIN_REF_SETS} sets a week`}: ${fmtV(v)} cm³ of muscle per set, ${balls(v)} balls. One ${fmtW(S.ballMm)} mm ball is ${fmtV(ballVol())} cm³, about ${(ballVol() / v).toFixed(1)} sets.`;
+  return `At ${W ? `your plan's ${W} sets a week` : `${FALLBACK_SETS} sets a week`}: ${fmtV(v)} cm³ of muscle per set, ${balls(v)} balls. One ${fmtW(S.ballMm)} mm ball is ${fmtV(ballVol())} cm³, about ${(ballVol() / v).toFixed(1)} sets.`;
 }
 // Header line: today's estimated muscle as volume, and the jar-material mass that volume needs. JAR is orange while any set is still to add.
 function renderJarLine() {
@@ -984,18 +985,23 @@ function renderJar() {
       <tr><th>To add</th><td class="num">${pend.length}</td>${vm(sumV(pend))}</tr>
       <tr><th>Total</th><td class="num">${js.length}</td>${vm(sumV(js))}</tr></tbody></table>
     ${rows.length ? `<div class="jhead"><span class="muted sm">Tick a set once it's in the jar.</span>${pend.length ? '<button type="button" class="btn" data-jarall>Mark all added</button>' : ''}</div><div class="jarlist">${list}</div>` : '<p class="muted sm">No sets waiting.</p>'}
-    <p class="muted sm">Total is ${fmtV(sumV(js) * MUSCLE_RHO)} g of estimated muscle since the jar started. Balls of ${fmtW(S.ballMm)} mm, ${fmtV(ballVol())} cm³ each; round at the end of the day. Change the size, or the gain rate, in Data → Muscle jar.</p>`;
+    <p class="muted sm">Total is ${fmtV(sumV(js))} cm³ of estimated muscle since the jar started. Balls of ${fmtW(S.ballMm)} mm, ${fmtV(ballVol())} cm³ each; round at the end of the day. Change the size, or the gain rate, in Data → Muscle jar.</p>`;
 }
 // Sets to failure saved without an estimate (logged before the jar existed, or imported from an older backup) get one at the
-// current rate and plan, saved to the set, and wait in the jar like new sets.
+// current rate and plan, saved to the set, and wait in the jar like new sets. When the formula changes (JAR_MODEL), every set
+// to failure is recomputed once.
 async function backfillJar() {
   if (!S.plan) return 0;
-  const miss = S.logs.filter(l => l.mv == null && !l.nf); if (!miss.length) return 0;
+  const redo = S.jarModel !== JAR_MODEL;   // the formula changed: every set to failure gets the new estimate once (ticks are kept)
+  const miss = S.logs.filter(l => !l.nf && (redo || l.mv == null));
+  const mark = async () => { if (redo) { S.jarModel = JAR_MODEL; await setMeta('jarModel', JAR_MODEL); } };
+  if (!miss.length) { await mark(); return 0; }
   const v = setGainVol(setTotals().W), fixed = new Map();
   for (const l of miss) { try { fixed.set(l.id, validLog({ ...l, mv: v })); } catch (e) { /* a record that fails validation stays as it is */ } }
-  if (!fixed.size) return 0;
+  if (!fixed.size) { await mark(); return 0; }
   await DB.putMany('logs', [...fixed.values()]);
   S.logs = S.logs.map(l => fixed.get(l.id) || l);
+  await mark();
   return fixed.size;
 }
 async function markJar(ids, on) {
@@ -1413,9 +1419,9 @@ async function renderData() {
     </div>
     <div class="card sec"><h3>Muscle jar</h3>
       <div class="row2"><label class="fld">Ball diameter (mm)<input id="ballMm" type="number" inputmode="decimal" min="5" max="200" step="0.1" value="${S.ballMm}"></label>
-        <label class="fld">Gain rate (g/week at ${GAIN_REF_SETS} sets)<input id="gainRate" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${S.gainRate}"></label></div>
+        <label class="fld">Muscle gain (cm³ a week)<input id="gainVol" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${S.gainVol}"></label></div>
       <p class="muted" style="font-size:13px">${jarRateLine()}</p>
-      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards; sets logged before the jar existed got the rate in force when the app first opened with it. Balls are counted by volume to two decimals; round at the end of the day. Measure a ball across with a ruler or calipers.</p>
+      <p class="muted" style="font-size:13px">The jar counts skeletal-muscle volume, as if clay were added to your body. The week's gain is spread evenly over the plan's weekly sets, so each set to failure earns rate ÷ weekly sets and saves that when you log it; more sets don't earn more for the week. The default 100 cm³ a week is 106 g of skeletal muscle (1.11 kg over 10.5 weeks, the average in a meta-analysis of healthy adult men, mostly in their 20s; Benito 2020) at 1.06 g/cm³. Gains slow as you get trained, so lower it over time; a change only affects sets logged afterwards. Balls are counted by volume to two decimals; round at the end of the day. Measure a ball across with a ruler or calipers.</p>
     </div>
     <div class="card sec"><h3>Rest timer</h3>
       <label class="tog"><input type="checkbox" id="soundOn" ${S.sound ? 'checked' : ''}> Beep when a rest ends</label>
@@ -1593,9 +1599,9 @@ function wire() {
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
     if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
-    if (t.id === 'gainRate' || t.id === 'ballMm') {
+    if (t.id === 'gainVol' || t.id === 'ballMm') {
       const v = parseFloat(t.value), ok = t.id === 'ballMm' ? ballOk(v) : rateOk(v);
-      if (!ok) { toast(t.id === 'ballMm' ? 'Diameter must be 5–200 mm' : 'Rate must be 0–1000 g a week'); t.value = S[t.id]; return; }
+      if (!ok) { toast(t.id === 'ballMm' ? 'Diameter must be 5–200 mm' : 'Gain must be 0–1000 cm³ a week'); t.value = S[t.id]; return; }
       S[t.id] = Math.round(v * 100) / 100; setMeta(t.id, S[t.id]); renderData(); renderHeader(); return;
     }
     if (t.id === 'planSel') { const p = S.plans.get(t.value); if (p) { S.plan = p; setMeta('currentPlan', p.id); changed(); toast(`"${p.name}" is now current`); render(); } }
