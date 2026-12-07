@@ -23,12 +23,13 @@ Use **Data → Export everything** now and then for a backup zip.
   included) up to N days' share of the weekly set target (the Plan estimate ÷ 7 × N), WK brings the last 7 days up to the target, MO brings the 30-day average up to it (tap it for a table of each window's sets done, goal and need).
   The bar under the header is the last 7 days against the weekly target.
 - **Logger**: − / + move the weight 5 lb. The **+2.5 lb** button under the weight adds 2.5 lb (10 → 12.5) and stays lit while the weight sits
-  on a half step; tap it again to take the 2.5 back off. The **To failure** button under the reps is lit by default and relights after each
-  set; tap it off for a warm-up, a set feeling out a new weight, or a set learning the form. Those sets are logged and shown (muted, "Not to failure") but left out of
-  every growth count: the DY / WK / MO counter, Goals, targets, the per-session cap, the next-session weight hints and the muscle jar.
+  on a half step; tap it again to take the 2.5 back off. Two log buttons: **Log · to failure** for working sets, and **Log** for a warm-up,
+  a set feeling out a new weight, or a set learning the form. Every set counts toward the set targets (DY / WK / MO counter, Goals, the
+  ranking and the session shares); only sets to failure earn muscle in the jar. Sets not to failure show muted, marked "Not to failure",
+  and are skipped when picking the next session's starting weight and weight hints.
 - **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the balls it earns.
   An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
-- **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor has the To failure checkbox too.
+- **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor's To failure checkbox switches a set between the two.
 - **Goals**: *Priorities* (the muscles furthest below target), every muscle's sets per week and focused share, and rolling
   sets-per-week charts (7-day, 30-day, year) overall and per muscle.
 - **Plan**: a card per muscle with its target (sets per month) and minimum *focused* share; tap a card to edit. Also the target

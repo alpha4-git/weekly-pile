@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.10.0';
+const APP_VERSION = '1.11.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -109,7 +109,7 @@ function validLog(o) {
   return { type: 'log', schema: 1, id: o.id, ex: o.ex, w: clamp(num(o.w, 0), 0, 5000), unit: o.unit === 'kg' ? 'kg' : 'lb', r: clamp(Math.round(num(o.r, 0)), 0, 500), t: +o.t, plan: str(o.plan, 60), edited: Number.isFinite(+o.edited) ? +o.edited : undefined,
     mv: o.mv != null && Number.isFinite(+o.mv) && +o.mv >= 0 ? clamp(+o.mv, 0, 1000) : undefined,   // estimated muscle added by this set, cm³
     jar: Number.isFinite(+o.jar) && +o.jar > 0 ? +o.jar : undefined,   // when its clay went into the jar
-    nf: o.nf === true ? true : undefined };   // not taken to failure (warm-up, feeling out a weight, learning the form): kept in the log, left out of every growth count
+    nf: o.nf === true ? true : undefined };   // not taken to failure (warm-up, feeling out a weight, learning the form): counts toward set targets, earns no muscle in the jar
 }
 
 // Rebuild figure SVG from a whitelist of drawing elements and attributes, so an imported file can't run code.
@@ -259,7 +259,7 @@ const setMeta = (k, v) => DB.put('meta', { k, v }).catch(e => console.warn(e));
 // week window
 // rolling windows of whole days, today included
 const daysBack = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (n - 1)); return d.getTime(); };
-const countSince = t => { let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t; i--) n += !S.logs[i].nf; return n; };   // sets to failure only
+const countSince = t => { let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t; i--) n++; return n; };
 // Header counter: sets in the last 7 days against the weekly set estimate, and how many sets today would bring
 //   d: the last N days (N = S.dyDays, today included) up to N days' share of the weekly target (target ÷ 7 × N)
 //   x: the last 7 days up to the weekly target
@@ -276,7 +276,7 @@ function setTotals() {
   return { W, sum7, span, sumSpan, N, sumN, gN, g7, gS, d: Math.max(0, gN - sumN), x: Math.max(0, g7 - sum7), y: Math.max(0, gS - sumSpan) };
 }
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const countToday = exId => { const t0 = startOfToday(); let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) n += S.logs[i].ex === exId && !S.logs[i].nf; return n; };
+const countToday = exId => { const t0 = startOfToday(); let n = 0; for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) n += S.logs[i].ex === exId; return n; };
 
 // ---------------------------------------------------------------- muscles, targets and the exercise pool
 const muscleList = () => Object.entries((S.plan && S.plan.muscles) || {});
@@ -341,7 +341,6 @@ function muscleState(now = Date.now()) {
     const l = S.logs[i];
     if (l.t > now) continue;
     if (l.t < from) break;
-    if (l.nf) continue;   // sets short of failure don't count toward targets
     const e = S.ex.get(l.ex); if (!e) continue;
     const decay = Math.exp(-(now - l.t) / FAT_TAU);
     for (const [m, c] of Object.entries(e.credit)) {
@@ -691,21 +690,20 @@ async function addLog(rec) {
   changed();
   return l;
 }
-async function logSet(it) {
+async function logSet(it, fail) {
   audioUnlock();
   const inp = inputsFor(it);
   if (!(inp.r > 0)) { toast('Enter the reps first'); return; }
   const e = S.ex.get(it.ex);
   const before = prScan().best.get(it.ex);
-  const w = +inp.w || 0, nf = inp.f === false;
+  const w = +inp.w || 0, nf = !fail;
   try {
     await addLog({ id: newId(), ex: it.ex, w, unit: e ? e.unit : 'lb', r: inp.r, t: Date.now(), plan: S.plan ? S.plan.id : '', nf: nf || undefined, mv: nf ? 0 : setGainVol(setTotals().W) });
   } catch (err) { toast('Couldn\'t save that set: ' + err.message, 4000); return; }
-  inp.f = true;   // back to "to failure" for the next set
   const pr = [];
   if (before && w > before.w) pr.push(`weight ${fmtW(w)} ${e ? e.unit : 'lb'}`);
   if (before && w * inp.r > before.e) pr.push(`energy ${fmtE(w * inp.r)}`);
-  toast(pr.length ? `New PR: ${pr.join(' and ')}` : `Logged ${e && e.timed ? inp.r + ' s' : fmtW(w) + ' × ' + inp.r}${nf ? ' · not to failure, not counted' : ` · ${countToday(it.ex)} today`}`, pr.length ? 3500 : 2400);
+  toast(pr.length ? `New PR: ${pr.join(' and ')}` : `Logged ${e && e.timed ? inp.r + ' s' : fmtW(w) + ' × ' + inp.r}${nf ? ' · not to failure' : ''} · ${countToday(it.ex)} today`, pr.length ? 3500 : 2400);
   if (S.slot && e && e.credit[S.slot] >= 1 && S.picks[S.slot] !== it.ex) setPick(S.slot, it.ex);
   startRest(it);
   render();
@@ -862,10 +860,10 @@ function groupScores(st) {   // open sets per group: target − effective sets p
   for (const g of GROUPS) o[g.k] = g.m.reduce((a, m) => { const s = st[m]; return a + (s && s.T > 0 ? Math.max(0, s.T - s.eff) * s.R : 0); }, 0);
   return o;
 }
-function todayCredit(now = Date.now()) {   // per muscle, today's sets to failure: credited sets and full sets
+function todayCredit(now = Date.now()) {   // per muscle, today's sets: credited sets and full sets
   const t0 = new Date(now).setHours(0, 0, 0, 0), o = {}, n = {}; let last = null;
   for (let i = S.logs.length - 1; i >= 0 && S.logs[i].t >= t0; i--) {
-    const l = S.logs[i]; if (l.nf || l.t > now) continue;
+    const l = S.logs[i]; if (l.t > now) continue;
     const e = S.ex.get(l.ex); if (!e) continue;
     const g = exGroup(e); if (g) { n[g] = (n[g] || 0) + 1; if (!last) last = g; }
     for (const [m, c] of Object.entries(e.credit)) { const x = o[m] || (o[m] = { tot: 0, dir: 0 }); x.tot += c; if (c >= 1) x.dir += 1; }
@@ -1075,7 +1073,7 @@ function renderDetail(slot, anim) {
   const now = new Date(), tk = dayKey(now);
   const yd = new Date(now); yd.setDate(yd.getDate() - 1); const yk = dayKey(yd);
   const mine = S.logs.filter(l => l.ex === e.id);
-  const today = mine.filter(l => dayKey(new Date(l.t)) === tk), todayN = today.filter(l => !l.nf).length;
+  const today = mine.filter(l => dayKey(new Date(l.t)) === tk), todayN = today.length;
   const before = mine.filter(l => dayKey(new Date(l.t)) < tk);
   let prevDay = null, prevSets = [];
   if (before.length) { prevDay = dayKey(new Date(before[before.length - 1].t)); prevSets = before.filter(l => dayKey(new Date(l.t)) === prevDay); }
@@ -1100,7 +1098,7 @@ function renderDetail(slot, anim) {
   const rest = S.rest[e.id];
   const action = rest && rest.end > Date.now()
     ? `<button type="button" class="restbar" id="restBar" data-a="skiprest" aria-label="Resting. Tap to skip."><i style="width:${(clamp((Date.now() - rest.start) / (rest.end - rest.start), 0, 1) * 100).toFixed(1)}%"></i><span class="rl num">Rest ${fmtClock(rest.end - Date.now())}</span><span class="rs">tap to skip</span></button>`
-    : `<button type="button" class="logbtn${inp.f === false ? ' nf' : ''}" data-a="log">${inp.f === false ? 'Log set · not to failure' : 'Log set'}</button>`;
+    : '<div class="logrow"><button type="button" class="logbtn" data-a="log" data-f="1">Log · to failure</button><button type="button" class="logbtn lite" data-a="log" data-f="0" aria-label="Log, not to failure">Log</button></div>';
   const works = Object.entries(e.credit).sort((a, b) => b[1] - a[1]).map(([m, c]) => {
     const s = st[m];
     const open = s && s.T > 0 ? Math.round(s.open * 100) : null;
@@ -1121,7 +1119,6 @@ function renderDetail(slot, anim) {
         <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><label><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}"><span>${esc(e.unit)}</span></label><button type="button" data-a="w+" aria-label="More weight">+</button></div>
         <div class="stepper"><button type="button" data-a="r-" aria-label="Fewer reps">−</button><label><input id="inR" type="number" inputmode="numeric" min="0" step="1" value="${inp.r}"><span>${e.timed ? 'sec' : 'reps'}</span></label><button type="button" data-a="r+" aria-label="More reps">+</button></div>
         <button type="button" class="tbtn" data-a="half" aria-pressed="${halfOn(inp.w)}">+${HALF} ${esc(e.unit)}</button>
-        <button type="button" class="tbtn" data-a="fail" aria-pressed="${inp.f !== false}">To failure</button>
         ${action}
         <div class="today">${today.length ? '<span class="t">Today · tap to edit</span>' + today.map(l => { const f = flags.get(l.id); return `<button type="button" class="chipbtn num${f ? ' pr' : ''}${l.nf ? ' nf' : ''}" data-edit="${esc(l.id)}"${l.nf ? ' title="Not to failure"' : ''}>${fmtW(l.w)}×${l.r}${f ? ' ★' : ''}</button>`; }).join('') : ''}</div>
         ${prLine}
@@ -1194,7 +1191,6 @@ function rollingSeries() {
   const raw = { all: new Float64Array(days.length) };
   keys.forEach(k => raw[k] = new Float64Array(days.length));
   for (const l of S.logs) {
-    if (l.nf) continue;
     const i = idx.get(dayKey(new Date(l.t))); if (i === undefined) continue;
     raw.all[i] += 1;
     const e = S.ex.get(l.ex); if (e) for (const [k, c] of Object.entries(e.credit)) if (raw[k]) raw[k][i] += c;
@@ -1556,10 +1552,9 @@ function wire() {
     const cur = S.cur && S.ex.get(S.cur), it = cur && itFor(cur);
     switch (a.dataset.a) {
       case 'w-': case 'w+': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (a.dataset.a === 'w+' ? 1 : -1) * WSTEP).toFixed(2)); showW(inp.w); } break;
-      case 'fail': if (!it) break; { const inp = inputsFor(it); inp.f = inp.f === false; render(); } break;
       case 'half': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (halfOn(inp.w) ? -HALF : HALF)).toFixed(2)); showW(inp.w); } break;
       case 'r-': case 'r+': if (!it) break; { const inp = inputsFor(it); inp.r = Math.max(0, inp.r + (a.dataset.a === 'r+' ? 1 : -1) * (cur.timed ? 5 : 1)); $('#inR').value = inp.r; } break;
-      case 'log': if (it) await logSet(it); break;
+      case 'log': if (it) await logSet(it, a.dataset.f === '1'); break;
       case 'nextp': { const P = S.prio || []; if (P[0]) showSlot(P[0].m, 'in-r'); break; }
       case 'skiprest': if (it) { stopRest(it.ex); renderWorkout(); toast('Rest skipped'); } break;
       case 'resetTargets': S.targets = {}; S.focus = {}; setMeta('targets', {}); setMeta('focus', {}); changed(); renderPlan(); renderHeader(); toast('Targets reset to the plan defaults'); break;
