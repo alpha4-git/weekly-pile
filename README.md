@@ -16,7 +16,7 @@ Use **Data → Export everything** now and then for a backup zip.
 
 The app opens on **Workout**. The row under the header holds today's group blocks (Push · Pull & abs · Legs) and the ☰ menu,
 which switches to Log, Goals, Plan or Data; on those views the row shows the view's name and a ‹ back to Workout. The Workout page is
-laid out so the log buttons sit above the bottom bar without scrolling on screens about 700 px tall or more (CSS pixels; most phones
+laid out so the log buttons sit above the bottom bar without scrolling on screens about 660 px tall or more (CSS pixels; most phones
 in a browser). Why the app picked the current block is shown at the top of the priorities list (tap the middle of the bottom bar).
 
 - **Workout**: today's blocks on top (Push · Pull & abs · Legs; see *Sessions*), then one page per muscle in the current block that
@@ -27,8 +27,8 @@ in a browser). Why the app picked the current block is shown at the top of the p
 - **Header**: logo, title, and the counter. **Counter**: sets needed today, as DY / WK / MO. DY brings the last N days (Plan → DY window, 1–5 days, today
   included) up to N days' share of the weekly set target (the Plan estimate ÷ 7 × N), WK brings the last 7 days up to the target, MO brings the 30-day average up to it (tap it for a table of each window's sets done, goal and need).
   The bar under the header is the last 7 days against the weekly target.
-- **Logger**: − / + move the weight 5 lb. The **+2.5 lb** button under the weight adds 2.5 lb (10 → 12.5) and stays lit while the weight sits
-  on a half step; tap it again to take the 2.5 back off. Two log buttons: **Log · to failure** for working sets, and **Log** for a warm-up,
+- **Logger**: tap − / + to move the weight 5 lb; press and hold either one (about half a second, with a short buzz) to move it 2.5 lb
+  (10 → hold + → 12.5). Two log buttons: **Log · to failure** for working sets, and **Log** for a warm-up,
   a set feeling out a new weight, or a set learning the form. Every set counts toward the set targets (DY / WK / MO counter, Goals, the
   ranking and the session shares); only sets to failure earn muscle in the jar. Sets not to failure show muted, marked "Not to failure",
   and are skipped when picking the next session's starting weight and weight hints.

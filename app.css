@@ -86,7 +86,7 @@ ol.cues li::before{content:attr(data-n);width:20px;height:20px;border-radius:50%
 
 .logger{margin-top:8px;border-top:1px solid var(--line);padding-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stepper{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
-.stepper button{border:0;background:transparent;height:46px;font-size:24px;font-weight:500;color:var(--ink);touch-action:manipulation}
+.stepper button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;border:0;background:transparent;height:46px;font-size:24px;font-weight:500;color:var(--ink);touch-action:manipulation}
 .stepper button:active{background:var(--chip)}
 .stepper label{display:flex;flex-direction:column;align-items:center;min-width:0}
 .stepper input{width:100%;min-width:0;border:0;background:transparent;text-align:center;font:700 23px/1 var(--f-display);padding:4px 0 0;-moz-appearance:textfield}
@@ -336,8 +336,6 @@ ol.cues li{font-size:14px}
 .lib .ln{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;padding:0;font-size:14px;color:var(--ink);min-width:0}
 .badge.nrb{background:var(--warn-soft);color:var(--warn)}
 /* 1.5: +2.5 toggle, to-failure toggle, muscle jar */
-.tbtn{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);font:700 15px/1 var(--f-display);text-transform:uppercase;letter-spacing:.04em;padding:10px 6px;touch-action:manipulation;transition:background .12s,color .12s}
-.tbtn[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .logrow{grid-column:1/-1;display:flex;gap:8px}
 .logrow .logbtn{flex:2;font-size:17px;padding:14px 8px;white-space:nowrap}
 .logrow .logbtn.lite{flex:1;background:var(--chip);color:var(--ink)}

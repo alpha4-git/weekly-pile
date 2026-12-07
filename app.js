@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.12.0';
+const APP_VERSION = '1.13.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -79,9 +79,12 @@ function validExercise(o) {
 }
 const MONTH = 30.44, DAY = 864e5;
 const WSTEP = 5;   // the weight +/- buttons always move 5 lb (smaller plates and dumbbell jumps are rare in practice)
-const HALF = 2.5;  // the +2.5 toggle: on when the weight sits in the upper half of a 5 lb step (12.5, 17.5, ...), so tapping it again takes the 2.5 back off
-const showW = w => { const i = $('#inW'); if (i) i.value = fmtW(w); const h = $('[data-a="half"]'); if (h) h.setAttribute('aria-pressed', String(halfOn(w))); };
-const halfOn = w => { const r = ((w % WSTEP) + WSTEP) % WSTEP; return r >= HALF - 1e-6 && r < WSTEP - 1e-6; };
+const HALF = 2.5, HOLD_MS = 450;   // pressing and holding the weight − or + for HOLD_MS moves it 2.5 lb instead of 5
+const showW = w => { const i = $('#inW'); if (i) i.value = fmtW(w); };
+function stepW(d) {
+  const cur = S.cur && S.ex.get(S.cur), it = cur && itFor(cur); if (!it) return;
+  const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + d).toFixed(2)); showW(inp.w);
+}
 function muscleMap(o, lo, hi) {
   const m = {};
   for (const [k, v] of Object.entries(o || {})) if (ID_RE.test(k) && Number.isFinite(+v)) m[k] = clamp(+v, lo, hi);
@@ -1127,9 +1130,8 @@ function renderDetail(slot, anim) {
       ${e.reviewed ? '' : '<div class="nrbox"><b>Not reviewed.</b> From the free-exercise-db, not checked like the core exercises. Watch the form video before going heavy.</div>'}
       <figure id="fig"></figure>
       <div class="logger">
-        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><label><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}"><span>${esc(e.unit)}</span></label><button type="button" data-a="w+" aria-label="More weight">+</button></div>
+        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight: tap for ${WSTEP}, hold for ${HALF}">−</button><label><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}"><span>${esc(e.unit)}</span></label><button type="button" data-a="w+" aria-label="More weight: tap for ${WSTEP}, hold for ${HALF}">+</button></div>
         <div class="stepper"><button type="button" data-a="r-" aria-label="Fewer reps">−</button><label><input id="inR" type="number" inputmode="numeric" min="0" step="1" value="${inp.r}"><span>${e.timed ? 'sec' : 'reps'}</span></label><button type="button" data-a="r+" aria-label="More reps">+</button></div>
-        <button type="button" class="tbtn" data-a="half" aria-pressed="${halfOn(inp.w)}">+${HALF} ${esc(e.unit)}</button>
         ${action}
         <div class="today">${today.length ? '<span class="t">Today · tap to edit</span>' + today.map(l => { const f = flags.get(l.id); return `<button type="button" class="chipbtn num${f ? ' pr' : ''}${l.nf ? ' nf' : ''}" data-edit="${esc(l.id)}"${l.nf ? ' title="Not to failure"' : ''}>${fmtW(l.w)}×${l.r}${f ? ' ★' : ''}</button>`; }).join('') : ''}</div>
         ${prLine}
@@ -1490,6 +1492,15 @@ async function setHidden(id, on) {
   await setMeta('hidden', [...S.hidden]); changed();
 }
 function wire() {
+  // weight − / +: a tap moves 5, a press held for HOLD_MS moves 2.5 (once, with a short buzz where the phone supports it)
+  let holdT = null;
+  const holdEnd = () => { clearTimeout(holdT); holdT = null; };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-a="w-"],[data-a="w+"]'); holdEnd(); S.held = false; if (!b) return;
+    holdT = setTimeout(() => { holdT = null; S.held = true; stepW((b.dataset.a === 'w+' ? 1 : -1) * HALF); if (navigator.vibrate) navigator.vibrate(15); }, HOLD_MS);
+  });
+  for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, holdEnd);
+  document.addEventListener('contextmenu', e => { if (e.target.closest('.stepper')) e.preventDefault(); });   // no long-press menu on the steppers
   $('#toolRow').addEventListener('click', e => {
     if (e.target.closest('#menuBtn')) { menuOpen($('#menu').hidden); return; }
     const b = e.target.closest('[data-view]'); if (!b) return;
@@ -1565,8 +1576,7 @@ function wire() {
     if (a.dataset.eq) { const k = a.dataset.eq; if (S.pool.equip[k] === false) delete S.pool.equip[k]; else S.pool.equip[k] = false; setMeta('pool', S.pool); changed(); renderPlan(); renderHeader(); return; }
     const cur = S.cur && S.ex.get(S.cur), it = cur && itFor(cur);
     switch (a.dataset.a) {
-      case 'w-': case 'w+': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (a.dataset.a === 'w+' ? 1 : -1) * WSTEP).toFixed(2)); showW(inp.w); } break;
-      case 'half': if (!it) break; { const inp = inputsFor(it); inp.w = Math.max(0, +(inp.w + (halfOn(inp.w) ? -HALF : HALF)).toFixed(2)); showW(inp.w); } break;
+      case 'w-': case 'w+': if (S.held) { S.held = false; break; } stepW((a.dataset.a === 'w+' ? 1 : -1) * WSTEP); break;   // a hold already moved it 2.5
       case 'r-': case 'r+': if (!it) break; { const inp = inputsFor(it); inp.r = Math.max(0, inp.r + (a.dataset.a === 'r+' ? 1 : -1) * (cur.timed ? 5 : 1)); $('#inR').value = inp.r; } break;
       case 'log': if (it) await logSet(it, a.dataset.f === '1'); break;
       case 'nextp': { const P = S.prio || []; if (P[0]) showSlot(P[0].m, 'in-r'); break; }
@@ -1600,7 +1610,7 @@ function wire() {
     if (t.id === 'beepVol') { const v = +t.value; if (volOk(v)) { S.beepVol = v; t.closest('label').querySelector('[data-bv]').textContent = volLabel(v); } return; }
     const cur = S.cur && S.ex.get(S.cur); if (!cur) return;
     const it = itFor(cur);
-    if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; const h = $('[data-a="half"]'); if (h) h.setAttribute('aria-pressed', String(halfOn(inputsFor(it).w))); }
+    if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; }
     if (t.id === 'inR') { const v = parseInt(t.value, 10); inputsFor(it).r = Number.isFinite(v) ? v : 0; }
   });
   document.addEventListener('change', e => {
