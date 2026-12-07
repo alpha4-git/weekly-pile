@@ -1,7 +1,7 @@
 /* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.7.1';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -492,6 +492,7 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     await DB.putMany('logs', got.logs);
     const m = new Map(S.logs.map(l => [l.id, l])); got.logs.forEach(l => m.set(l.id, l));
     S.logs = [...m.values()].sort((a, b) => a.t - b.t); sum.logs = got.logs.length;
+    await backfillJar();
   }
   const st = got.settings;
   if (st) {
@@ -737,8 +738,8 @@ async function saveEditor(ev) {
   const rec = { id: old ? old.id : newId(), ex: exId, w: +$('#edW').value || 0, unit: e ? e.unit : (old ? old.unit : 'lb'), r: Math.round(+$('#edR').value || 0),
     t: old && Math.abs(old.t - t) < 60000 ? old.t : t, plan: old ? old.plan : (S.plan ? S.plan.id : ''), edited: old ? Date.now() : undefined,
     nf: !$('#edF').checked || undefined, jar: old ? old.jar : undefined };
-  // the set's muscle estimate: kept through edits; 0 when not to failure; sets from before the jar existed stay without one
-  rec.mv = old && old.mv == null ? undefined : rec.nf ? 0 : old && old.mv > 0 ? old.mv : setGainVol(setTotals().W);
+  // the set's muscle estimate: kept through edits, 0 when not to failure
+  rec.mv = rec.nf ? 0 : old && old.mv > 0 ? old.mv : setGainVol(setTotals().W);
   try {
     const l = validLog(rec);
     await DB.put('logs', l);
@@ -978,8 +979,20 @@ function renderJar() {
       <tr><th>Today</th><td class="num">${today.length}</td>${vm(sumV(today))}</tr>
       <tr><th>To add</th><td class="num">${pend.length}</td>${vm(sumV(pend))}</tr>
       <tr><th>Total</th><td class="num">${js.length}</td>${vm(sumV(js))}</tr></tbody></table>
-    ${rows.length ? `<div class="jhead"><span class="muted sm">Tick a set once it's in the jar.</span>${pend.length ? '<button type="button" class="btn" data-jarall>Mark all added</button>' : ''}</div><div class="jarlist">${list}</div>` : '<p class="muted sm">No sets to add. Sets you log from now on show up here.</p>'}
+    ${rows.length ? `<div class="jhead"><span class="muted sm">Tick a set once it's in the jar.</span>${pend.length ? '<button type="button" class="btn" data-jarall>Mark all added</button>' : ''}</div><div class="jarlist">${list}</div>` : '<p class="muted sm">No sets waiting.</p>'}
     <p class="muted sm">Total is ${fmtV(sumV(js) * MUSCLE_RHO)} g of estimated muscle since the jar started. Jar material at ${rho} g/cm³; change it, or the gain rate, in Data → Muscle jar.</p>`;
+}
+// Sets to failure saved without an estimate (logged before the jar existed, or imported from an older backup) get one at the
+// current rate and plan, saved to the set, and wait in the jar like new sets.
+async function backfillJar() {
+  if (!S.plan) return 0;
+  const miss = S.logs.filter(l => l.mv == null && !l.nf); if (!miss.length) return 0;
+  const v = setGainVol(setTotals().W), fixed = new Map();
+  for (const l of miss) { try { fixed.set(l.id, validLog({ ...l, mv: v })); } catch (e) { /* a record that fails validation stays as it is */ } }
+  if (!fixed.size) return 0;
+  await DB.putMany('logs', [...fixed.values()]);
+  S.logs = S.logs.map(l => fixed.get(l.id) || l);
+  return fixed.size;
 }
 async function markJar(ids, on) {
   const now = Date.now();
@@ -1095,9 +1108,10 @@ function renderDetail(slot, anim) {
       ${e.reviewed ? '' : '<div class="nrbox"><b>Not reviewed.</b> From the free-exercise-db, not checked like the core exercises. Watch the form video before going heavy.</div>'}
       <figure id="fig"></figure>
       <div class="logger">
-        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><div class="wmid"><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}" aria-label="Weight in ${esc(e.unit)}"><span class="wu">${esc(e.unit)}<button type="button" class="half" data-a="half" aria-pressed="${halfOn(inp.w)}" aria-label="Add ${HALF} ${esc(e.unit)}">+${HALF}</button></span></div><button type="button" data-a="w+" aria-label="More weight">+</button></div>
+        <div class="stepper"><button type="button" data-a="w-" aria-label="Less weight">−</button><label><input id="inW" type="number" inputmode="decimal" min="0" step="any" value="${fmtW(inp.w)}"><span>${esc(e.unit)}</span></label><button type="button" data-a="w+" aria-label="More weight">+</button></div>
         <div class="stepper"><button type="button" data-a="r-" aria-label="Fewer reps">−</button><label><input id="inR" type="number" inputmode="numeric" min="0" step="1" value="${inp.r}"><span>${e.timed ? 'sec' : 'reps'}</span></label><button type="button" data-a="r+" aria-label="More reps">+</button></div>
-        <button type="button" class="ftog" data-a="fail" aria-pressed="${inp.f !== false}"><span class="sw" aria-hidden="true"></span><span class="fl">${inp.f !== false ? 'To failure' : 'Not to failure'}</span><span class="fs muted">${inp.f !== false ? 'counted' : 'logged, not counted'}</span></button>
+        <button type="button" class="tbtn" data-a="half" aria-pressed="${halfOn(inp.w)}">+${HALF} ${esc(e.unit)}</button>
+        <button type="button" class="tbtn" data-a="fail" aria-pressed="${inp.f !== false}">To failure</button>
         ${action}
         <div class="today">${today.length ? '<span class="t">Today · tap to edit</span>' + today.map(l => { const f = flags.get(l.id); return `<button type="button" class="chipbtn num${f ? ' pr' : ''}${l.nf ? ' nf' : ''}" data-edit="${esc(l.id)}"${l.nf ? ' title="Not to failure"' : ''}>${fmtW(l.w)}×${l.r}${f ? ' ★' : ''}</button>`; }).join('') : ''}</div>
         ${prLine}
@@ -1397,7 +1411,7 @@ async function renderData() {
       <div class="row2"><label class="fld">Jar material density (g/cm³)<input id="jarRho" type="number" inputmode="decimal" min="0.1" max="25" step="0.01" value="${S.jarRho}"></label>
         <label class="fld">Gain rate (g/week at ${GAIN_REF_SETS} sets)<input id="gainRate" type="number" inputmode="decimal" min="0" max="1000" step="1" value="${S.gainRate}"></label></div>
       <p class="muted" style="font-size:13px">${jarRateLine()}</p>
-      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards. To measure your material: weigh a lump, drop it into water in a measuring cup, and divide the grams by the mL the water rose.</p>
+      <p class="muted" style="font-size:13px">Each set saves its estimate when you log it: rate × √(weekly sets ÷ ${GAIN_REF_SETS}) is the week's gain, spread over the week's sets, at ${MUSCLE_RHO} g/cm³ for muscle. The rate defaults to 147 g a week, the average in a meta-analysis of healthy adult men (Benito 2020); gains slow as you get trained, so lower it over time. A change only affects sets logged afterwards; sets logged before the jar existed got the rate in force when the app first opened with it. To measure your material: weigh a lump, drop it into water in a measuring cup, and divide the grams by the mL the water rose.</p>
     </div>
     <div class="card sec"><h3>Rest timer</h3>
       <label class="tog"><input type="checkbox" id="soundOn" ${S.sound ? 'checked' : ''}> Beep when a rest ends</label>
@@ -1613,6 +1627,7 @@ async function boot() {
   wire();
   try { await loadAll(); }
   catch (err) { $('#page').innerHTML = `<div class="card">Couldn't open the app's storage: ${esc(err.message)}. Private browsing blocks it.</div>`; return; }
+  try { await backfillJar(); } catch (err) { console.warn('jar backfill', err); }
   render();
   tickRest();
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.view === 'goals') renderGoals(); }, 200); });
@@ -1626,6 +1641,7 @@ async function boot() {
     try { const sum = await getLatest(); toast(describe(sum), 4000); } catch (err) { console.warn(err); }
     S.loading = false; render();
   }
+  try { if (await backfillJar()) render(); } catch (err) { console.warn('jar backfill', err); }
   if ('serviceWorker' in navigator) {
     try {
       await navigator.serviceWorker.register('sw.js');

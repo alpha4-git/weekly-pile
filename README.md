@@ -22,9 +22,9 @@ Use **Data → Export everything** now and then for a backup zip.
 - **Header**: logo, title, and the counter. **Counter**: sets needed today, as DY / WK / MO. DY brings the last N days (Plan → DY window, 1–5 days, today
   included) up to N days' share of the weekly set target (the Plan estimate ÷ 7 × N), WK brings the last 7 days up to the target, MO brings the 30-day average up to it (tap it for a table of each window's sets done, goal and need).
   The bar under the header is the last 7 days against the weekly target.
-- **Logger**: − / + move the weight 5 lb. The **+2.5** pill under the weight adds 2.5 lb (10 → 12.5) and lights up while the weight sits on a
-  half step; tap it again to take the 2.5 back off. The **To failure** switch is on by default and resets after each set; switch it off for a
-  warm-up, a set feeling out a new weight, or a set learning the form. Those sets are logged and shown (muted, "Not to failure") but left out of
+- **Logger**: − / + move the weight 5 lb. The **+2.5 lb** button under the weight adds 2.5 lb (10 → 12.5) and stays lit while the weight sits
+  on a half step; tap it again to take the 2.5 back off. The **To failure** button under the reps is lit by default and relights after each
+  set; tap it off for a warm-up, a set feeling out a new weight, or a set learning the form. Those sets are logged and shown (muted, "Not to failure") but left out of
   every growth count: the DY / WK / MO counter, Goals, targets, the per-session cap, the next-session weight hints and the muscle jar.
 - **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the grams of jar material that volume takes.
   An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
@@ -109,7 +109,8 @@ Each set to failure saves its own estimate (`mv`, cm³) when it's logged, so lat
 - Volume = grams ÷ 1.06 g/cm³ (muscle). Jar mass = volume × the jar material's density (Data → Muscle jar; default 1.06). To measure it,
   weigh a lump, drop it in water in a measuring cup, and divide the grams by the mL the water rises.
 - The rate is a study average; gains slow with training age, so lower it over time (Data → Muscle jar). A change only affects sets
-  logged afterwards. Sets logged before 1.5 have no estimate and never show up in the jar.
+  logged afterwards. Sets to failure saved without an estimate (logged before 1.5, or imported from an older backup) get one when the app
+  opens, at the rate and plan then in force, and wait in the jar like new sets; tick them, or Mark all added if they're already in.
 
 ## Files
 

@@ -339,18 +339,8 @@ ol.cues li{font-size:14px}
 .tabs button{font-size:13px}
 .badge.nrb{background:var(--warn-soft);color:var(--warn)}
 /* 1.5: +2.5 toggle, to-failure toggle, muscle jar */
-.stepper .wmid{display:flex;flex-direction:column;align-items:center;min-width:0}
-.stepper .wmid input{padding-top:3px}
-.stepper .wu{display:flex;align-items:center;gap:5px;padding-bottom:2px}
-.stepper .half{height:auto;font:700 11.5px/1 var(--f-body);letter-spacing:.02em;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 7px;background:var(--card);text-transform:none}
-.stepper .half[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-.ftog{grid-column:1/-1;display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;color:var(--ink);text-align:left;touch-action:manipulation}
-.ftog .sw{flex:none;width:34px;height:20px;border-radius:10px;background:var(--pad);position:relative;transition:background .15s}
-.ftog .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
-.ftog[aria-pressed="true"] .sw{background:var(--acc)}
-.ftog[aria-pressed="true"] .sw::after{left:16px}
-.ftog .fl{font:700 15px/1.1 var(--f-body);text-transform:none;letter-spacing:0;white-space:nowrap}
-.ftog .fs{font:500 12.5px/1.1 var(--f-body);text-transform:none;letter-spacing:0;margin-left:auto;white-space:nowrap}
+.tbtn{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);font:700 15px/1 var(--f-display);text-transform:uppercase;letter-spacing:.04em;padding:12px 6px;touch-action:manipulation;transition:background .12s,color .12s}
+.tbtn[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .logbtn.nf{background:var(--chip);color:var(--ink)}
 .chipbtn.nf{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
 .nfv{color:var(--muted);text-decoration:underline dotted}
