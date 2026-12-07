@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a2221">
 <meta name="color-scheme" content="light dark">
-<title>Weekly Pile</title>
+<title>Muscle Jar</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -16,8 +16,15 @@
 <header class="top">
   <div class="hrow">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect class="tile" width="512" height="512" rx="112"/><g fill="#f07a3c"><rect x="96" y="318" width="320" height="58" rx="18"/><rect x="128" y="246" width="256" height="58" rx="18" opacity=".85"/><rect x="160" y="174" width="192" height="58" rx="18" opacity=".7"/></g><rect x="240" y="120" width="32" height="272" rx="10" fill="#e7edeb"/></svg>
-      <h1><span>Weekly</span> <span>Pile</span></h1>
+      <button type="button" class="logobtn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" class="tile"/><g transform="translate(0 18)"><path d="M176 158V176C176 196 136 200 136 236V380C136 408 158 428 186 428H326C354 428 376 408 376 380V236C376 200 336 196 336 176V158Z" fill="#e7edeb" opacity=".09"/><circle cx="181" cy="393.0" r="25" fill="#f07a3c"/><circle cx="173" cy="384.0" r="7" fill="#fff" opacity=".3"/><circle cx="231" cy="393.0" r="25" fill="#d9622a"/><circle cx="223" cy="384.0" r="7" fill="#fff" opacity=".3"/><circle cx="281" cy="393.0" r="25" fill="#f59a62"/><circle cx="273" cy="384.0" r="7" fill="#fff" opacity=".3"/><circle cx="331" cy="393.0" r="25" fill="#f07a3c"/><circle cx="323" cy="384.0" r="7" fill="#fff" opacity=".3"/><circle cx="206" cy="349.7" r="25" fill="#d9622a"/><circle cx="198" cy="340.7" r="7" fill="#fff" opacity=".3"/><circle cx="256" cy="349.7" r="25" fill="#f59a62"/><circle cx="248" cy="340.7" r="7" fill="#fff" opacity=".3"/><circle cx="306" cy="349.7" r="25" fill="#f07a3c"/><circle cx="298" cy="340.7" r="7" fill="#fff" opacity=".3"/><circle cx="181" cy="306.4" r="25" fill="#d9622a"/><circle cx="173" cy="297.4" r="7" fill="#fff" opacity=".3"/><circle cx="231" cy="306.4" r="25" fill="#f59a62"/><circle cx="223" cy="297.4" r="7" fill="#fff" opacity=".3"/><circle cx="281" cy="306.4" r="25" fill="#f07a3c"/><circle cx="273" cy="297.4" r="7" fill="#fff" opacity=".3"/><circle cx="331" cy="306.4" r="25" fill="#d9622a"/><circle cx="323" cy="297.4" r="7" fill="#fff" opacity=".3"/><circle cx="231" cy="263.1" r="25" fill="#f59a62"/><circle cx="223" cy="254.1" r="7" fill="#fff" opacity=".3"/><circle cx="281" cy="263.1" r="25" fill="#f07a3c"/><circle cx="273" cy="254.1" r="7" fill="#fff" opacity=".3"/><path d="M176 158V176C176 196 136 200 136 236V380C136 408 158 428 186 428H326C354 428 376 408 376 380V236C376 200 336 196 336 176V158" fill="none" stroke="#e7edeb" stroke-width="16" stroke-linejoin="round"/><rect x="162" y="130" width="188" height="30" rx="12" fill="#e7edeb"/><circle cx="256" cy="84" r="25" fill="#f07a3c"/><circle cx="248" cy="75" r="7" fill="#fff" opacity=".3"/><path d="M238 30v22M274 30v22" stroke="#f59a62" stroke-width="8" stroke-linecap="round" opacity=".8"/></g></svg></button>
+      <nav class="menu" id="menu" aria-label="Views" hidden>
+        <button type="button" data-view="workout">Workout</button>
+        <button type="button" data-view="log">Log</button>
+        <button type="button" data-view="goals">Goals</button>
+        <button type="button" data-view="plan">Plan</button>
+        <button type="button" data-view="data">Data</button>
+      </nav>
+      <h1><span>Muscle</span> <span>Jar</span></h1>
     </div>
     <div class="hright">
       <button type="button" class="totbox" id="totBox" aria-label="Sets needed today for the daily, weekly and monthly targets. Tap for details."><span class="need num" id="need"></span></button>
@@ -27,14 +34,6 @@
   <div class="bar" aria-hidden="true"><i id="totBar"></i></div>
   <div class="toolrow" id="toolRow">
     <div class="tl" id="toolLeft"></div>
-    <button type="button" class="menubtn" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <nav class="menu" id="menu" aria-label="Views" hidden>
-      <button type="button" data-view="workout">Workout</button>
-      <button type="button" data-view="log">Log</button>
-      <button type="button" data-view="goals">Goals</button>
-      <button type="button" data-view="plan">Plan</button>
-      <button type="button" data-view="data">Data</button>
-    </nav>
   </div>
 </header>
 

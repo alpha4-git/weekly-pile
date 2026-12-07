@@ -1,7 +1,7 @@
-/* Weekly Pile core. All data lives in this browser's IndexedDB on the phone:
+/* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.14.0';
+const APP_VERSION = '1.16.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -571,7 +571,7 @@ function download(blob, name) {
 }
 function exportAll() {
   const stamp = dayKey(new Date());
-  const dir = `weekly-pile-${stamp}/`;
+  const dir = `muscle-jar-${stamp}/`;
   const files = [];
   const j = o => JSON.stringify(o, null, 1) + '\n';
   if (S.plan) files.push({ name: dir + 'plan.json', data: j(S.plan) });
@@ -583,7 +583,7 @@ function exportAll() {
   }
   files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
-  download(zipStore(files), `weekly-pile-${stamp}.zip`);
+  download(zipStore(files), `muscle-jar-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
 }
 
@@ -667,7 +667,7 @@ function restAudioStart(ex, secs) {
     if (p && p.catch) p.catch(() => { if (restAudio && restAudio.el === el) restAudioStop(); });   // not allowed to play: the in-app beep still works
     if ('mediaSession' in navigator) {
       const e = S.ex.get(ex);
-      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Resting · ' + (e ? e.name : 'set'), artist: 'Weekly Pile', album: `Beeps in ${fmtClock(secs * 1000)}` });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Resting · ' + (e ? e.name : 'set'), artist: 'Muscle Jar', album: `Beeps in ${fmtClock(secs * 1000)}` });
       navigator.mediaSession.playbackState = 'playing';
       for (const a of ['pause', 'stop']) try { navigator.mediaSession.setActionHandler(a, () => restAudioStop()); } catch (e) {}
     }
@@ -958,7 +958,7 @@ function sessionNote() {
     : g.why === 'next' ? `Next block: ${nm}, the most open sets left.`
     : `Start with ${nm}, the most open sets; the other groups follow.`;
 }
-// The row under the header bar: today's group blocks on the Workout view, else the view's name with a way back; the menu sits at its end.
+// The row under the header bar: today's group blocks on the Workout view, else the view's name with a way back. The logo opens the menu.
 const VIEW_NAMES = { workout: 'Workout', log: 'Log', goals: 'Goals', plan: 'Plan', data: 'Data' };
 function renderToolrow() {
   $('#toolLeft').innerHTML = S.view === 'workout' ? sessionBarHTML()
@@ -1553,12 +1553,11 @@ function wire() {
   });
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, holdEnd);
   document.addEventListener('contextmenu', e => { if (e.target.closest('.stepper')) e.preventDefault(); });   // no long-press menu on the steppers
-  $('#toolRow').addEventListener('click', e => {
-    if (e.target.closest('#menuBtn')) { menuOpen($('#menu').hidden); return; }
-    const b = e.target.closest('[data-view]'); if (!b) return;
-    menuOpen(false); S.view = b.dataset.view; render(); window.scrollTo({ top: 0 });
-  });
-  document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#toolRow')) menuOpen(false); }, true);
+  $('#menuBtn').addEventListener('click', () => menuOpen($('#menu').hidden));
+  const goView = e => { const b = e.target.closest('[data-view]'); if (!b) return; menuOpen(false); S.view = b.dataset.view; render(); window.scrollTo({ top: 0 }); };
+  $('#menu').addEventListener('click', goView);
+  $('#toolRow').addEventListener('click', goView);
+  document.addEventListener('click', e => { if (!$('#menu').hidden && !e.target.closest('#menu,#menuBtn')) menuOpen(false); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menu').hidden) menuOpen(false); });
   $('#prevBtn').addEventListener('click', () => go(-1));
   $('#nextBtn').addEventListener('click', () => go(+1));

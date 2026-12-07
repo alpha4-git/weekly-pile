@@ -1,7 +1,7 @@
 {
-  "name": "Weekly Pile",
-  "short_name": "Pile",
-  "description": "A week's pile of gym sets: one exercise per page, set logging, offline.",
+  "name": "Muscle Jar",
+  "short_name": "Muscle Jar",
+  "description": "Picks your next exercise, logs your sets, and counts the muscle you earn. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

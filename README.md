@@ -1,4 +1,6 @@
-# Weekly Pile
+# Muscle Jar
+
+*(formerly Weekly Pile; the repository and web address keep the old name so installed copies and saved data carry on)*
 
 A phone web app that always tells you the next best exercise for your muscle targets, then logs your sets.
 It's served by GitHub Pages at https://alpha4-git.github.io/weekly-pile/ and runs offline once installed.
@@ -14,8 +16,8 @@ Use **Data → Export everything** now and then for a backup zip.
 
 ## Views
 
-The app opens on **Workout**. The row under the header holds today's group blocks (Push · Pull & abs · Legs) and the ☰ menu,
-which switches to Log, Goals, Plan or Data; on those views the row shows the view's name and a ‹ back to Workout. The Workout page is
+The app opens on **Workout**. Tap the logo (top left) for the menu, which switches to Log, Goals, Plan or Data. The row under the header holds
+today's group blocks (Push · Pull & abs · Legs); on those views the row shows the view's name and a ‹ back to Workout. The Workout page is
 laid out so the log buttons sit above the bottom bar without scrolling on screens about 660 px tall or more (CSS pixels; most phones
 in a browser). Why the app picked the current block is shown at the top of the priorities list (tap the middle of the bottom bar).
 
