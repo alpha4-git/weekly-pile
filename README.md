@@ -26,7 +26,7 @@ Use **Data → Export everything** now and then for a backup zip.
   on a half step; tap it again to take the 2.5 back off. The **To failure** button under the reps is lit by default and relights after each
   set; tap it off for a warm-up, a set feeling out a new weight, or a set learning the form. Those sets are logged and shown (muted, "Not to failure") but left out of
   every growth count: the DY / WK / MO counter, Goals, targets, the per-session cap, the next-session weight hints and the muscle jar.
-- **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the grams of jar material that volume takes.
+- **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the balls it earns.
   An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
 - **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor has the To failure checkbox too.
 - **Goals**: *Priorities* (the muscles furthest below target), every muscle's sets per week and focused share, and rolling
@@ -106,10 +106,8 @@ Each set to failure saves its own estimate (`mv`, cm³) when it's logged, so lat
   3.3 sessions a week, about 53 sets a week ([Benito 2020](https://www.mdpi.com/1660-4601/17/4/1285)): 1530 g ÷ 10.4 ≈ **147 g a week**.
 - Shape: growth rises with the square root of weekly sets (Pelland 2024's best fit), so the week's gain at W sets is `rate × √(W ÷ 53)`,
   and one set is `rate ÷ √(53 × W)` grams. W is the plan's weekly set estimate when the set is logged.
-- Volume = grams ÷ 1.06 g/cm³ (muscle). Data → Muscle jar → *Jar fills with* picks what the jar line shows next to the volume:
-  - **Material (g):** volume × the material's density (default 1.06). To measure it, weigh a lump, drop it in water in a measuring cup,
-    and divide the grams by the mL the water rises.
-  - **Balls:** volume ÷ one ball's volume (π/6 × d³; default 25 mm = 8.2 cm³), to two decimals; round at the end of the day.
+- Volume = grams ÷ 1.06 g/cm³ (muscle). The jar fills with balls earned by volume: cm³ ÷ one ball's volume (π/6 × d³; default
+  19.8 mm = 0.78 in = 4.07 cm³; Data → Muscle jar → Ball diameter), shown to two decimals; round at the end of the day.
 - The rate is a study average; gains slow with training age, so lower it over time (Data → Muscle jar). A change only affects sets
   logged afterwards. Sets to failure saved without an estimate (logged before 1.5, or imported from an older backup) get one when the app
   opens, at the rate and plan then in force, and wait in the jar like new sets; tick them, or Mark all added if they're already in.
