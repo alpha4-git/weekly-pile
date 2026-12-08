@@ -34,9 +34,10 @@ in a browser). Why the app picked the current block is shown at the top of the p
   a set feeling out a new weight, or a set learning the form. Every set counts toward the set targets (DY / WK / MO counter, Goals, the
   ranking and the session shares); only sets to failure earn muscle in the jar. Sets not to failure show muted, marked "Not to failure",
   and are skipped when picking the next session's starting weight and weight hints.
-- **Rest timer**: logging a set starts the rest; two tones sound when it ends (Data → Rest timer: on/off, volume). The tones are
-  also baked into a sound file that starts with the Log tap and plays as media, so they still sound with the app minimized or the screen
-  locked. Android shows it as playing media; pausing it there, or skipping the rest, cancels the beep. It uses the media volume.
+- **Rest timer**: logging a set starts the rest; two tones sound when it ends (Data → Rest timer: on/off, volume). By default the
+  beep plays only while the app is open. *Also beep with the app in the background* (off by default) bakes the tones into a sound
+  file that starts with the Log tap and plays as media, so they sound with the app minimized or the screen locked; Android treats it
+  as music and pauses other music apps for the whole rest. Pausing it from the phone's media controls, or skipping the rest, cancels it.
 - **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the balls it earns.
   An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
 - **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor's To failure checkbox switches a set between the two.

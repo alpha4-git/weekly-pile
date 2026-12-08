@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.17.0';
+const APP_VERSION = '1.17.1';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -247,6 +247,7 @@ async function loadAll() {
   S.hidden = new Set(validHidden(m.hidden));
   S.libVersion = Number.isInteger(m.libVersion) ? m.libVersion : 0;
   S.sound = m.sound !== false;
+  S.bgBeep = m.bgBeep === true;   // off by default: on Android the background sound file takes audio focus and pauses your music
   S.dyDays = DY_OPTS.includes(m.dyDays) ? m.dyDays : 1;
   S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
   S.beepVol = volOk(m.beepVol) ? m.beepVol : 100;
@@ -458,7 +459,7 @@ function classify(entries) {
       case 'log': got.logs.push(validLog(o)); break;
       case 'settings': got.settings = {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
-        beepVol: volOk(o.beepVol) ? o.beepVol : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainVol: rateOk(+o.gainVol) ? +o.gainVol : null,
+        beepVol: volOk(o.beepVol) ? o.beepVol : null, bgBeep: typeof o.bgBeep === 'boolean' ? o.bgBeep : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainVol: rateOk(+o.gainVol) ? +o.gainVol : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
         pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
       }; break;
@@ -507,6 +508,7 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     if (st.dyDays) { S.dyDays = st.dyDays; await setMeta('dyDays', S.dyDays); }
     if (st.spw) { S.spw = st.spw; await setMeta('spw', S.spw); }
     if (st.beepVol) { S.beepVol = st.beepVol; await setMeta('beepVol', S.beepVol); }
+    if (st.bgBeep != null) { S.bgBeep = st.bgBeep; await setMeta('bgBeep', S.bgBeep); }
     if (st.ballMm) { S.ballMm = st.ballMm; await setMeta('ballMm', S.ballMm); }
     if (st.gainVol != null) { S.gainVol = st.gainVol; await setMeta('gainVol', S.gainVol); }
     if (st.targets) { S.targets = st.targets; await setMeta('targets', S.targets); }
@@ -581,7 +583,7 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
-  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
+  files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, bgBeep: S.bgBeep, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `muscle-jar-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
@@ -627,7 +629,8 @@ function stopRest(exId) { delete S.rest[exId]; setMeta('rest', S.rest); restAudi
 // is baked into a sound file instead: silence for the length of the rest, then the same two tones as beep(). It starts playing
 // from the Log tap (browsers only start sound from a tap) and keeps going as ordinary media playback while the app is in the
 // background; the phone shows it as playing media, and pausing it there cancels the beep. One file at a time: a newer rest
-// replaces it, and skipping the rest stops it.
+// replaces it, and skipping the rest stops it. Playing it takes Android's audio focus, which pauses music apps for the whole
+// rest, so it's a setting (Data → Rest timer), off by default.
 const REST_SR = 8000;   // samples a second: plenty for tones of 880 and 1320 Hz, and 16 KB a second
 let restAudio = null;   // { el, ex, url }
 function restWav(secs) {
@@ -656,7 +659,7 @@ function restAudioStop(ex) {
 }
 function restAudioStart(ex, secs) {
   restAudioStop();
-  if (!S.sound || typeof Audio === 'undefined') return;
+  if (!S.sound || !S.bgBeep || typeof Audio === 'undefined') return;
   try {
     const el = new Audio(), url = URL.createObjectURL(restWav(secs));
     el.src = url; el.preload = 'auto';
@@ -1486,9 +1489,11 @@ async function renderData() {
     </div>
     <div class="card sec"><h3>Rest timer</h3>
       <label class="tog"><input type="checkbox" id="soundOn" ${S.sound ? 'checked' : ''}> Beep when a rest ends</label>
+      <label class="tog" style="margin-top:6px"><input type="checkbox" id="bgBeep" ${S.bgBeep ? 'checked' : ''}> Also beep with the app in the background</label>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Plays the rest as a silent sound file with the beep at the end. Android treats it as music, so it pauses whatever else is playing until the rest ends.</p>
       <label class="ml" style="margin-top:10px">Beep volume <b data-bv>${volLabel(S.beepVol)}</b><input type="range" id="beepVol" min="5" max="100" step="5" value="${S.beepVol}"></label>
       <div class="btns"><button type="button" class="btn" data-a="testbeep">Test the beep</button></div>
-      <p class="muted" style="font-size:13px">Two short tones, a fifth apart, through your headphones, or the speaker at media volume. It plays while the app is open; the phone also vibrates.</p>
+      <p class="muted" style="font-size:13px">Two short tones, a fifth apart, through your headphones, or the speaker at media volume. Without the background option it plays only while the app is open; the phone also vibrates.</p>
     </div></div>`;
 }
 function render(anim) {
@@ -1668,6 +1673,7 @@ function wire() {
     const t = e.target;
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
     if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } else restAudioStop(); return; }
+    if (t.id === 'bgBeep') { S.bgBeep = t.checked; setMeta('bgBeep', S.bgBeep); if (!S.bgBeep) restAudioStop(); return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
     if (t.id === 'gainVol' || t.id === 'ballMm') {
       const v = parseFloat(t.value), ok = t.id === 'ballMm' ? ballOk(v) : rateOk(v);
