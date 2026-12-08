@@ -269,6 +269,30 @@ const FIG = (() => {
     };
   };
 
+  // Seated arm extension machine (Cybex Eagle NX style): upper arms on angled pads in front, push the handles down until the
+  // elbows are straight. Same seat and pad geometry as the curl machine; the floating arms have no pivot to line up with.
+  EX.arm_extension = () => {
+    const H = [-10, 55];
+    const leg = { ankle: [34, 7], bend: 1, flat: true };
+    const S = side({ H, tLow: 85, legs: [leg] }).S;
+    const E = P(S, -45, L.upper);
+    const n = dir(-135);
+    const p0 = add(P(S, -45, 6), n, 6), p1 = add(P(S, -45, 40), n, 6);
+    const eq = [pad([-26, 46], [12, 46], 6), ln([-7, 40], [-7, 0], 4, 'frame'), ln([-30, 0], [44, 0], 4, 'frame'), pad(p0, p1, 8)];
+    const mk = fore => side({ H, tLow: 85, legs: [leg], arms: [{ elbow: E, hand: P(E, fore, L.fore) }] });
+    const A = mk(78);    // elbows bent, handles up by the chest
+    const B = mk(-45);   // elbows straight, forearms in line with the upper arms
+    const scene = b => { const h = b.arms[0].h; const p = [floor(-40, 80), ...eq]; drawSide(b, p, { mid: [ci(h, 4.5, 'load')] }); return p; };
+    return {
+      view: 'side', labels: ['Bent', 'Straight'],
+      panels: [scene(A), scene(B)],
+      marks: [
+        [{ n: 1, p: E, o: [14, 12] }, { n: 4, p: A.arms[0].h, o: [14, 6] }],
+        [{ n: 2, p: B.S, o: [-18, 4] }, { n: 3, p: B.arms[0].h, o: [10, -14] }],
+      ],
+    };
+  };
+
   EX.oh_triceps = () => {
     const H = [-3, 90];
     const legs = [{ ankle: [20, 7], bend: 1, flat: true }, { ankle: [-26, 7], bend: 1, flat: true, far: true }];

@@ -13,11 +13,11 @@ const EQUIPMENT = {
   split_squat: 'Bench, one dumbbell', rdl: 'Two dumbbells', leg_curl: 'Seated leg curl machine',
   machine_curl: 'Biceps curl machine (preacher pad)', oh_triceps: 'Cable station, low pulley, rope', lateral_raise: 'Two dumbbells',
   reverse_fly: 'Rear delt / pec deck machine', adduction: 'Hip adduction machine', calf_raise: 'Standing calf raise machine',
-  cable_crunch: 'Cable station, high pulley, rope',
+  cable_crunch: 'Cable station, high pulley, rope', arm_extension: 'Arm extension machine (e.g. Cybex Eagle NX)',
 };
 // Prescribed order: heavy and technique-sensitive lifts first, push/pull/legs alternating, small muscles last.
 const ORDER = ['leg_press', 'lat_pulldown', 'incline_db_press', 'rdl', 'cable_row', 'shoulder_press', 'split_squat', 'chest_press',
-  'leg_curl', 'lateral_raise', 'reverse_fly', 'machine_curl', 'oh_triceps', 'adduction', 'calf_raise', 'cable_crunch'];
+  'leg_curl', 'lateral_raise', 'reverse_fly', 'machine_curl', 'oh_triceps', 'arm_extension', 'adduction', 'calf_raise', 'cable_crunch'];
 const MUSCLES = [['chest', 'Chest'], ['back', 'Back (lats & mid back)'], ['fdelt', 'Front delts'], ['sdelt', 'Side delts'], ['rdelt', 'Rear delts'],
   ['biceps', 'Biceps'], ['triceps', 'Triceps'], ['quads', 'Quads'], ['glutes', 'Glutes'], ['adductors', 'Adductors'], ['hams', 'Hamstrings'],
   ['calves', 'Calves'], ['abs', 'Abs'], ['traps', 'Upper traps'], ['lowback', 'Lower back'], ['forearms', 'Forearms'], ['abductors', 'Abductors (outer hip)'],
@@ -31,22 +31,22 @@ const FOCUS = Object.fromEntries(MUSCLES.map(([k]) => [k, ['fdelt', 'sdelt', 'rd
 const EQUIP_KEY = {
   incline_db_press: 'dumbbell', chest_press: 'machine', shoulder_press: 'machine', lat_pulldown: 'cable', cable_row: 'cable', leg_press: 'machine',
   split_squat: 'dumbbell', rdl: 'dumbbell', leg_curl: 'machine', machine_curl: 'machine', oh_triceps: 'cable', lateral_raise: 'dumbbell',
-  reverse_fly: 'machine', adduction: 'machine', calf_raise: 'machine', cable_crunch: 'cable',
+  reverse_fly: 'machine', adduction: 'machine', calf_raise: 'machine', cable_crunch: 'cable', arm_extension: 'machine',
 };
 // Emphasis within the main muscle, shared vocabulary with tools/reviewed/*.js ("other ways to work" a muscle).
 const VARIANT = {
   incline_db_press: 'Incline press · upper chest', chest_press: 'Flat press', shoulder_press: 'Overhead press', lat_pulldown: 'Vertical pull · lats',
   cable_row: 'Row · mid back', leg_press: 'Machine squat', split_squat: 'Single-leg', rdl: 'Hip hinge', leg_curl: 'Knee curl',
   machine_curl: 'Arm in front (preacher)', oh_triceps: 'Overhead · long head', lateral_raise: 'Dumbbell raise', reverse_fly: 'Rear fly',
-  adduction: 'Machine adduction', calf_raise: 'Straight knee · gastrocnemius', cable_crunch: 'Crunch',
+  adduction: 'Machine adduction', calf_raise: 'Straight knee · gastrocnemius', cable_crunch: 'Crunch', arm_extension: 'Arms forward · machine',
 };
-const ISOLATION = new Set(['leg_curl', 'machine_curl', 'oh_triceps', 'lateral_raise', 'reverse_fly', 'adduction', 'calf_raise', 'cable_crunch']);
+const ISOLATION = new Set(['leg_curl', 'machine_curl', 'oh_triceps', 'arm_extension', 'lateral_raise', 'reverse_fly', 'adduction', 'calf_raise', 'cable_crunch']);
 
 // Rest between sets, seconds: about 2.5 min after big compound lifts, 90 s after isolation work.
 const REST = {
   leg_press: 150, lat_pulldown: 150, incline_db_press: 150, rdl: 150, cable_row: 150, shoulder_press: 150, chest_press: 150,
   split_squat: 120, leg_curl: 90, lateral_raise: 90, reverse_fly: 90, machine_curl: 90, oh_triceps: 90, adduction: 90,
-  calf_raise: 90, cable_crunch: 90,
+  calf_raise: 90, cable_crunch: 90, arm_extension: 90,
 };
 // Version of every exercise file; bump (globally or per id) whenever content changes so phones pick up the new copy.
 const BASE_VERSION = 4; // v2: added rest times; v3: rep range, equipment key, level, reviewed flag; v4: emphasis label, 5 lb steps
@@ -72,7 +72,7 @@ const plan = {
   type: 'plan', schema: 2, id: 'pile-2026-10-27', version: 2, name: 'Weekly pile', created: '2026-10-27', muscleTarget: 15,
   muscles: Object.fromEntries(MUSCLES), targets: TARGETS, focus: FOCUS,
   // items: the original fixed list, kept so app version 1.1 still works until it updates
-  items: ORDER.map(id => ({ ex: id, sets: byId[id].sets, lo: byId[id].lo, hi: byId[id].hi })),
+  items: ORDER.filter(id => byId[id].sets > 0).map(id => ({ ex: id, sets: byId[id].sets, lo: byId[id].lo, hi: byId[id].hi })),   // exercises added later (sets 0) aren't in the old fixed list
 };
 fs.writeFileSync(path.join(root, 'content', 'plan.json'), JSON.stringify(plan, null, 1) + '\n');
 // library.json comes from tools/import-fedb.js; raise LIBRARY_VERSION whenever it is regenerated

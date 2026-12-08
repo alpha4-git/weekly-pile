@@ -136,9 +136,9 @@ sw.js                           offline cache; new versions wait for "Install up
 manifest.webmanifest, icons/    home-screen install
 content/index.json              list of exercise files, the plan file and the library bundle (with versions)
 content/plan.json               muscles, default monthly targets and focus minimums
-content/exercises/<id>.json     the 16 hand-reviewed exercises (cues, credit, references, figure)
+content/exercises/<id>.json     the 17 hand-reviewed exercises with drawn figures (cues, credit, references, figure)
 content/library.json            218 more exercises from the free-exercise-db, each reviewed by hand (photos from the database)
-tools/build-content.js          builds the original 16 exercises, plan.json and index.json
+tools/build-content.js          builds the 17 drawn-figure exercises, plan.json and index.json
 tools/reviewed/*.js             the reviews: cues, safety notes, muscle credit, emphasis, reps, rest and reference link per exercise
 tools/import-fedb.js            builds content/library.json from the reviewed entries only
 ```
@@ -162,7 +162,7 @@ Rebuild: `node tools/import-fedb.js <free-exercise-db>/dist/exercises.json <comm
 ## Exercise review
 Only reviewed exercises are suggested. Every database exercise the app used to import was reviewed by hand (October 2026):
 218 were kept and 282 were left out, each with its reason in [tools/reviewed/rejected.md](tools/reviewed/rejected.md).
-For every exercise in the library (the original 16 and the 218 from the database):
+For every exercise in the library (the 17 with drawn figures and the 218 from the database):
 - both photos were looked at (dropped if wrong or unclear; reordered when the second photo shows the starting position);
 - every cue, the safety note and the muscles were checked one by one against the linked reference page (October 2026).
   Anything the page contradicts was rewritten to match it. A few setup and safety details the page doesn't mention
@@ -185,6 +185,8 @@ separate "triceps" and "chest" dips: StrengthLog describes one bar dip).
 ## Sources
 - Exercise photos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (Unlicense / public domain), loaded from a fixed commit.
 - Technique and muscles worked: [StrengthLog exercise directory](https://www.strengthlog.com/exercise-directory/), one page per exercise;
-  the original 16 and a few exercises StrengthLog doesn't cover (reverse crunch, stability-ball and suspension-strap moves)
+  the drawn-figure exercises and a few exercises StrengthLog doesn't cover (reverse crunch, stability-ball and suspension-strap moves)
   use [ACE's exercise library](https://www.acefitness.org/resources/everyone/exercise-library/).
+  The arm extension machine follows the setup and motion printed on the Cybex Eagle NX placard and the
+  [manufacturer's page](https://www.lifefitness.com/en-us/cybex/eagle-nx-arm-extension).
 - Set counting: Pelland et al., [The Resistance Training Dose-Response](https://sportrxiv.org/index.php/server/preprint/view/460) (SportRxiv preprint, 2024).

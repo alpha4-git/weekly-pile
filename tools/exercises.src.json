@@ -14,13 +14,13 @@
    "triceps": 0.5
   },
   "cues": [
-   "Set the bench to about 30°. Steeper angles shift the work to the front of the shoulders.",
+   "Set the bench to about 30\u00b0. Steeper angles shift the work to the front of the shoulders.",
    "Shoulder blades pulled down and back. Head, upper back and hips stay on the bench.",
    "Feet planted on the floor. Don't arch your lower back.",
    "Lower slowly to the sides of your upper chest. No bouncing.",
    "Forearms vertical, elbows under the wrists. Press up until your arms are straight."
   ],
-  "safety": "No spotter: stop 1–2 reps short. To finish, bring the dumbbells to your chest and sit up with them resting on your thighs.",
+  "safety": "No spotter: stop 1\u20132 reps short. To finish, bring the dumbbells to your chest and sit up with them resting on your thighs.",
   "refs": [
    {
     "title": "ACE: Incline chest press",
@@ -103,7 +103,7 @@
   },
   "cues": [
    "Lock your thighs under the pad.",
-   "Lean back slightly, no more than about 30°, and hold that angle. Don't swing.",
+   "Lean back slightly, no more than about 30\u00b0, and hold that angle. Don't swing.",
    "Pull the bar to your upper chest.",
    "Drive your elbows down toward your sides. Stop when they stop moving down, then let the bar rise all the way up under control."
   ],
@@ -160,7 +160,7 @@
   "cues": [
    "Back and tailbone flat on the pad the whole set. Stop lowering before your hips lift or your lower back rounds.",
    "Feet flat on the platform, toes forward, heels down.",
-   "Lower until your knees are bent to about 90°. Don't let your thighs press into your ribs. Knees point the same way as your toes.",
+   "Lower until your knees are bent to about 90\u00b0. Don't let your thighs press into your ribs. Knees point the same way as your toes.",
    "Push through your whole foot until your legs are straight but not locked."
   ],
   "safety": "Never lock your knees at the top. Machine is safe to take close to failure.",
@@ -310,6 +310,32 @@
    {
     "title": "StrengthLog: Overhead cable triceps extension",
     "url": "https://www.strengthlog.com/overhead-cable-triceps-extension/"
+   }
+  ]
+ },
+ {
+  "id": "arm_extension",
+  "name": "Arm extension machine",
+  "short": "Arm extension",
+  "sets": 0,
+  "lo": 10,
+  "hi": 15,
+  "step": 5,
+  "perSide": false,
+  "credit": {
+   "triceps": 1
+  },
+  "cues": [
+   "Sit down; there's no seat or pivot to set. Grasp the handles and bring your elbows to the pads.",
+   "Keep your upper arms on the pads and sit tall; only your elbows move.",
+   "Push the handles down until your elbows are straight.",
+   "Return slowly until your elbows are bent again, without letting the weight stack touch down."
+  ],
+  "safety": "Safe to take close to failure. Keep your shoulders down and don't lean or shrug to finish a rep. The two arms move independently: both together is one set; one arm at a time also works. Use the machine only as its placard shows.",
+  "refs": [
+   {
+    "title": "Cybex Eagle NX Arm Extension (Life Fitness)",
+    "url": "https://www.lifefitness.com/en-us/cybex/eagle-nx-arm-extension"
    }
   ]
  },

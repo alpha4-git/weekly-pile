@@ -59,6 +59,11 @@
    "file": "exercises/oh_triceps.json"
   },
   {
+   "id": "arm_extension",
+   "version": 4,
+   "file": "exercises/arm_extension.json"
+  },
+  {
    "id": "lateral_raise",
    "version": 4,
    "file": "exercises/lateral_raise.json"
