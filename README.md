@@ -25,8 +25,8 @@ The app logs the last exercise page viewed and when it switched to it; if the ap
 
 - **Workout**: today's blocks on top (Push · Pull & abs · Legs; see *Sessions*), then one page per muscle in the current block that
   still needs sets today, starting with the muscle that most needs a set. Each page shows the best exercise
-  for that muscle (with its figure or photos and the logger) and up to three other ways to work it, each with a different
-  emphasis. Arrows and swipes walk the top 10 muscles; the middle button lists them. The order re-sorts after every set,
+  for that muscle (with its figure or photos and the logger), then every other exercise that gives that muscle a full set,
+  in priority order. Arrows and swipes walk the top 10 muscles; the middle button lists them. The order re-sorts after every set,
   and the page you're on stays put. An exercise you pick or log for a muscle stays its choice for the rest of the day.
 - **Header**: logo, title, and the counter. **Counter**: sets needed today, as DY / WK / MO. DY brings the last N days (Plan → DY window, 1–5 days, today
   included) up to N days' share of the weekly set target (the Plan estimate ÷ 7 × N), WK brings the last 7 days up to the target, MO brings the 30-day average up to it (tap it for a table of each window's sets done, goal and need).
@@ -75,7 +75,8 @@ The value of one more set for a muscle is `(gain in eff) × (target − eff) ÷ 
 and sets for a tired muscle cost more. An exercise's score is the sum over its muscles.
 
 Priorities are muscles, ranked by the value of one more full set. Each priority page shows the best-scoring exercise that gives that muscle a
-full set (so compounds win while their other muscles also need work) and up to three alternatives with a different emphasis (`variant`).
+full set (so compounds win while their other muscles also need work), then every other exercise that gives it a full set, best-scoring
+first (any the engine scores near zero right now come last, by name).
 Ties between exercises that do the same work go to your original 16, then common staples, then beginner-level and machine/cable options.
 
 ### Sessions: full body in group blocks

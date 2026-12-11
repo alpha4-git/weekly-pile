@@ -80,8 +80,10 @@ module.exports = [
   {
     id: 'Standing_Barbell_Calf_Raise', name: 'Barbell standing calf raise', short: 'Barbell calf raise', variant: STRAIGHT,
     credit: { calves: 1 }, lo: 10, hi: 15, rest: 60, level: 'beginner',
-    cues: ['Bar on your upper back; balls of your feet on a plate or step, heels hanging off.', 'Stand with your back near a wall so the plates touch it, which helps balance.', 'Lower your heels to a full stretch, then rise as high as you can with straight knees.'],
-    safety: CALF + ' Use the rack\'s safety arms or the Smith machine if balance is an issue.', ref: SL(['Barbell standing calf raise', 'barbell-standing-calf-raise']),
+    // Bodybuilding.com: set up in a squat rack, slight knee bend never locked and kept still, 1 s hold at the top; StrengthLog: balls of the feet on a plate
+    cues: ['Unrack the bar onto your upper back in a squat rack and step back.', 'Balls of your feet on a plate or sturdy block, about shoulder-width, heels hanging off.', 'Knees straight but not locked, and still. Lower your heels slowly to a full stretch, then rise as high as you can and hold a second.'],
+    safety: CALF + ' Do them inside the squat rack with the safety arms just below the bar\'s lowest point, or use the Smith machine if balance is an issue. Keep your back straight; with lower back trouble use a calf machine instead.',
+    ref: [SL(['Barbell standing calf raise', 'barbell-standing-calf-raise']), { title: 'Bodybuilding.com: Standing barbell calf raise', url: 'https://www.bodybuilding.com/exercises/standing-barbell-calf-raise' }],
   },
   {
     id: 'Standing_Dumbbell_Calf_Raise', name: 'Dumbbell standing calf raise', short: 'DB calf raise', variant: STRAIGHT,

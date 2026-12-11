@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.20.1';
+const APP_VERSION = '1.21.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -863,11 +863,10 @@ async function deleteEditing() {
 // ---------------------------------------------------------------- navigation: priorities are muscles, one page each
 // The Workout tab walks the 10 muscles that most need a full set right now (value of a focused set, which already
 // accounts for the focus minimum and for recent fatigue). Each page shows the best exercise for that muscle, scored with
-// everything else it trains, plus up to three alternatives that work it with a different emphasis.
+// everything else it trains, plus every other exercise that gives it a full set, in priority order.
 // The page you're on stays put while you log; the order re-sorts after every set.
 const TOP = 10;
 const primaryOf = e => Object.keys(e.credit).filter(m => e.credit[m] >= 1);
-const altKey = (e, m) => e.variant || Object.keys(e.credit).filter(k => k !== m && e.credit[k] < 1).sort().join('+') || 'only';
 // For a muscle split into parts: the part to suggest next. Stay on the part you're in the middle of (a full set for this muscle
 // logged today in the last 6 hours), so a session keeps one exercise; otherwise the part furthest below its share of the
 // muscle's full sets in the 30-day window. Equal gaps go to the better-ranked exercise. Parts with nothing in the pool are skipped.
@@ -894,10 +893,10 @@ function muscleSlot(m, R, used) {
   const nr = nextRegion(m, s, opts.filter(free));
   if (!ex) { const r = (nr && opts.find(o => free(o) && regionOf(o.e, m) === nr.k)) || opts.find(free) || opts[0]; ex = r ? r.e : null; }
   if (!ex) return null;
-  // alternatives: a different emphasis each (or different other muscles), best scored first
-  const seen = new Set([altKey(ex, m)]), alts = [];
-  for (const r of opts) { if (alts.length >= 3) break; if (r.e.id === ex.id || seen.has(altKey(r.e, m))) continue; seen.add(altKey(r.e, m)); alts.push(r.e); }
-  for (const r of opts) { if (alts.length >= 3) break; if (r.e.id !== ex.id && !alts.includes(r.e) && !alts.some(x => x.equip === r.e.equip && altKey(x, m) === altKey(r.e, m))) alts.push(r.e); }
+  // alternatives: every other exercise that gives this muscle a full set, in priority order (the engine's score);
+  // ones the engine scores near zero right now come last, by name
+  const alts = opts.filter(r => r.e.id !== ex.id).map(r => r.e), shown = new Set([ex.id, ...alts.map(e => e.id)]);
+  alts.push(...[...S.ex.values()].filter(e => !shown.has(e.id) && inPool(e) && e.credit[m] >= 1).sort((a, b) => a.name.localeCompare(b.name)));
   const parts = REGIONS[m] && s && s.reg ? { list: REGIONS[m].map(p => ({ k: p.k, name: p.name, n: s.reg[p.k] || 0, share: p.share })), cur: regionOf(ex, m), span: Math.round(s.span) } : null;
   return { m, s, ex, alts, parts, v: s ? creditValue(s, 1) : 0 };
 }
