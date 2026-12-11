@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.18.0';
+const APP_VERSION = '1.19.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -600,27 +600,38 @@ function exportAll() {
 
 // ---------------------------------------------------------------- logging + editing
 function lastLog(exId, working) { for (let i = S.logs.length - 1; i >= 0; i--) if (S.logs[i].ex === exId && !(working && S.logs[i].nf)) return S.logs[i]; return null; }
-const itFor = e => ({ ex: e.id, lo: e.lo || 8, hi: e.hi || 12, rest: e.rest || 120 });
+// One rep range for every exercise: sets go to failure somewhere in 7–14 reps (timed holds keep their own range in seconds).
+const REP_LO = 7, REP_HI = 14, BEST_REPS = 8;
+const itFor = e => ({ ex: e.id, lo: e.timed ? e.lo || 20 : REP_LO, hi: e.timed ? e.hi || 60 : REP_HI, rest: e.rest || 120 });
+// The heaviest set of BEST_REPS or more reps ever logged for an exercise (most reps breaks a tie at the same weight). It's the
+// starting weight the next time the exercise comes up, so a working weight is already set when you log.
+function best8(exId) {
+  let b = null;
+  for (const l of S.logs) if (l.ex === exId && l.r >= BEST_REPS && (!b || l.w > b.w || (l.w === b.w && l.r > b.r))) b = l;
+  return b;
+}
 function inputsFor(it) {
-  if (!S.inputs[it.ex]) { const l = lastLog(it.ex, true) || lastLog(it.ex); S.inputs[it.ex] = { w: l ? l.w : 0, r: l ? l.r : it.lo }; }   // last set to failure, so warm-ups don't set the starting weight
+  const tk = dayKey(new Date()); if (S.inputsDay !== tk) { S.inputs = {}; S.inputsDay = tk; }   // a new day starts from the best weight again
+  if (!S.inputs[it.ex]) {
+    const e = S.ex.get(it.ex), b = e && !e.timed ? best8(it.ex) : null, l = lastLog(it.ex, true) || lastLog(it.ex);   // fallback: last set to failure, so warm-ups don't set it
+    S.inputs[it.ex] = b ? { w: b.w, r: b.r } : { w: l ? l.w : 0, r: l ? l.r : it.lo };
+  }
   return S.inputs[it.ex];
 }
-// PRs per exercise: heaviest weight, and best set energy = weight × reps.
-// With an exercise's range of motion fixed, weight × reps is proportional to the work done in the set.
+// PRs per exercise: heaviest weight, and 8RM (heaviest weight done for 8 or more reps).
 // A set is flagged only when it beats an earlier set, so the first set of an exercise is the baseline.
 function prScan() {
   const best = new Map(), flags = new Map();
   for (const l of S.logs) {
-    const en = l.w * l.r, b = best.get(l.ex);
-    if (!b) { best.set(l.ex, { w: l.w, wl: l, e: en, el: l }); continue; }
+    const b = best.get(l.ex), ok8 = l.r >= BEST_REPS;
+    if (!b) { best.set(l.ex, { w: l.w, wl: l, r8: ok8 ? l.w : null, r8l: ok8 ? l : null }); continue; }
     const f = {};
     if (l.w > b.w) { f.w = true; b.w = l.w; b.wl = l; }
-    if (en > b.e) { f.e = true; b.e = en; b.el = l; }
-    if (f.w || f.e) flags.set(l.id, f);
+    if (ok8) { if (b.r8 != null && l.w > b.r8) f.r8 = true; if (b.r8 == null || l.w > b.r8 || (l.w === b.r8 && l.r > b.r8l.r)) { b.r8 = l.w; b.r8l = l; } }   // 8RM: heaviest weight done for 8+ reps
+    if (f.w || f.r8) flags.set(l.id, f);
   }
   return { best, flags };
 }
-const fmtE = n => Math.round(n).toLocaleString();
 
 // Rest timers, one per exercise, kept as start/end timestamps so they survive navigation, reloads and a locked screen.
 const restSecs = it => { const e = S.ex.get(it.ex); return it.rest || (e && e.rest) || 120; };
@@ -769,7 +780,7 @@ async function logSet(it, fail) {
   } catch (err) { toast('Couldn\'t save that set: ' + err.message, 4000); return; }
   const pr = [];
   if (before && w > before.w) pr.push(`weight ${fmtW(w)} ${e ? e.unit : 'lb'}`);
-  if (before && w * inp.r > before.e) pr.push(`energy ${fmtE(w * inp.r)}`);
+  if (before && before.r8 != null && inp.r >= BEST_REPS && w > before.r8) pr.push(`8RM ${fmtW(w)} ${e ? e.unit : 'lb'}`);
   toast(pr.length ? `New PR: ${pr.join(' and ')}` : `Logged ${e && e.timed ? inp.r + ' s' : fmtW(w) + ' × ' + inp.r}${nf ? ' · not to failure' : ''} · ${countToday(it.ex)} today`, pr.length ? 3500 : 2400);
   if (S.slot && e && e.credit[S.slot] >= 1 && S.picks[S.slot] !== it.ex) setPick(S.slot, it.ex);
   startRest(it);
@@ -1171,7 +1182,7 @@ function renderDetail(slot, anim) {
   if (tired.length) info.push(`<div class="hint cap">${esc(tired.map(shortMuscle).join(', '))} ${tired.length > 1 ? 'have' : 'has'} had a lot of work in the last day.</div>`);
   const { best: prs, flags } = prScan();
   const b = prs.get(e.id);
-  const prLine = b ? `<div class="prline"><span><span class="k">PR weight</span> <b class="num">${fmtW(b.w)} ${esc(e.unit)}</b></span><span><span class="k">PR energy</span> <b class="num">${fmtE(b.e)}</b> <span class="num muted">(${fmtW(b.el.w)}×${b.el.r})</span></span></div>` : '';
+  const prLine = b ? `<div class="prline"><span><span class="k">PR weight</span> <b class="num">${fmtW(b.w)} ${esc(e.unit)}</b></span>${b.r8 != null && !e.timed ? `<span><span class="k">8RM</span> <b class="num">${fmtW(b.r8)} ${esc(e.unit)}</b> <span class="num muted">(×${b.r8l.r})</span></span>` : ''}</div>` : '';
   const inp = inputsFor(it);
   const rest = S.rest[e.id];
   const action = rest && rest.end > Date.now()
@@ -1243,7 +1254,7 @@ function renderLog() {
     h += `<div class="day"><h3>${esc(fmtDay(d))} · ${ls.length} set${ls.length > 1 ? 's' : ''}</h3><div class="rows">` +
       ls.map(l => {
         const e = S.ex.get(l.ex), f = flags.get(l.id);
-        const badges = f || l.nf ? `<span class="prbs">${l.nf ? '<span class="nfb">Not to failure</span>' : ''}${f && f.w ? '<span class="prb">★ Weight PR</span>' : ''}${f && f.e ? '<span class="prb">★ Energy PR</span>' : ''}</span>` : '';
+        const badges = f || l.nf ? `<span class="prbs">${l.nf ? '<span class="nfb">Not to failure</span>' : ''}${f && f.w ? '<span class="prb">★ Weight PR</span>' : ''}${f && f.r8 ? '<span class="prb">★ 8RM PR</span>' : ''}</span>` : '';
         return `<button type="button" class="rowbtn${f ? ' isPr' : ''}" data-edit="${esc(l.id)}"><span class="tm num">${esc(fmtTime(new Date(l.t)))}</span><span class="nm"><span class="nmt">${esc(e ? e.name : l.ex)}</span>${badges}</span><span class="wr num">${fmtW(l.w)} × ${l.r}${l.mv > 0 ? `<span class="mv">${fmtV(l.mv)} cm³${l.jar ? ' ✓' : ''}</span>` : ''}</span></button>`;
       }).join('') + '</div></div>';
   }

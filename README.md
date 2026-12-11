@@ -34,6 +34,10 @@ in a browser). Why the app picked the current block is shown at the top of the p
   a set feeling out a new weight, or a set learning the form. Every set counts toward the set targets (DY / WK / MO counter, Goals, the
   ranking and the session shares); only sets to failure earn muscle in the jar. Sets not to failure show muted, marked "Not to failure",
   and are skipped when picking the next session's starting weight and weight hints.
+- **Rep range and starting weight**: every exercise uses 7–14 reps (timed holds keep their own seconds). The weight box starts at
+  the heaviest weight you've ever logged for 8 or more reps on that exercise, its **8RM** (shown with the other PRs, and starred
+  "8RM PR" in the log when you beat it), with that set's reps;
+  with no such set yet, it starts at your last set to failure. It resets to that each new day and otherwise keeps what you set.
 - **Rest timer**: logging a set starts the rest; two tones sound when it ends (Data → Rest timer: on/off, volume). By default the
   beep plays only while the app is open. *Also beep with the app in the background* (off by default) bakes the tones into a sound
   file that starts with the Log tap and plays as media, so they sound with the app minimized or the screen locked; Android treats it
