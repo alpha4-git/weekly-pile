@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.17.1';
+const APP_VERSION = '1.18.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -247,6 +247,8 @@ async function loadAll() {
   S.hidden = new Set(validHidden(m.hidden));
   S.libVersion = Number.isInteger(m.libVersion) ? m.libVersion : 0;
   S.sound = m.sound !== false;
+  S.bw = validBW(m.bw);
+  S.bwGoal = validBWGoal(m.bwGoal) || { ...BW_GOAL0 };
   S.bgBeep = m.bgBeep === true;   // off by default: on Android the background sound file takes audio focus and pauses your music
   S.dyDays = DY_OPTS.includes(m.dyDays) ? m.dyDays : 1;
   S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
@@ -457,6 +459,7 @@ function classify(entries) {
       case 'exercise': got.exercises.push(validExercise(o)); break;
       case 'plan': got.plans.push(validPlan(o)); break;
       case 'log': got.logs.push(validLog(o)); break;
+      case 'bodyweight': got.bw = { entries: validBW(o.entries), goal: validBWGoal(o.goal) }; break;
       case 'settings': got.settings = {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
         beepVol: volOk(o.beepVol) ? o.beepVol : null, bgBeep: typeof o.bgBeep === 'boolean' ? o.bgBeep : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainVol: rateOk(+o.gainVol) ? +o.gainVol : null,
@@ -501,6 +504,11 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     const m = new Map(S.logs.map(l => [l.id, l])); got.logs.forEach(l => m.set(l.id, l));
     S.logs = [...m.values()].sort((a, b) => a.t - b.t); sum.logs = got.logs.length;
     await backfillJar();
+  }
+  if (got.bw) {
+    const m = new Map(S.bw.map(x => [x.t, x])); got.bw.entries.forEach(x => m.set(x.t, x));
+    S.bw = [...m.values()].sort((a, b) => a.t - b.t); await setMeta('bw', S.bw); sum.bw = got.bw.entries.length;
+    if (got.bw.goal) { S.bwGoal = got.bw.goal; await setMeta('bwGoal', S.bwGoal); }
   }
   const st = got.settings;
   if (st) {
@@ -583,6 +591,7 @@ function exportAll() {
     const d = new Date(l.t);
     files.push({ name: dir + `logs/${dayKey(d)}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}_${l.ex}_${l.id}.json`, data: j(l) });
   }
+  files.push({ name: dir + 'body-weight.json', data: j({ type: 'bodyweight', schema: 1, entries: S.bw, goal: S.bwGoal }) });
   files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, bgBeep: S.bgBeep, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
     pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `muscle-jar-${stamp}.zip`);
@@ -962,7 +971,7 @@ function sessionNote() {
     : `Start with ${nm}, the most open sets; the other groups follow.`;
 }
 // The row under the header bar: today's group blocks on the Workout view, else the view's name with a way back. The logo opens the menu.
-const VIEW_NAMES = { workout: 'Workout', log: 'Log', goals: 'Goals', plan: 'Plan', data: 'Data' };
+const VIEW_NAMES = { workout: 'Workout', log: 'Log', weight: 'Weight', goals: 'Goals', plan: 'Plan', data: 'Data' };
 function renderToolrow() {
   $('#toolLeft').innerHTML = S.view === 'workout' ? sessionBarHTML()
     : `<button type="button" class="back" data-view="workout" aria-label="Back to Workout">‹</button><span class="vt">${VIEW_NAMES[S.view]}</span>`;
@@ -1496,10 +1505,89 @@ async function renderData() {
       <p class="muted" style="font-size:13px">Two short tones, a fifth apart, through your headphones, or the speaker at media volume. Without the background option it plays only while the app is open; the phone also vibrates.</p>
     </div></div>`;
 }
+// ---------------------------------------------------------------- body weight
+// A plain log of scale weights, a goal line from a fixed start (Dec 1, 2026 at 210 lb) to a goal weight and date you set, and a
+// chart of the last 30 days. The y-axis runs from 1 lb above the start to 1 lb below the goal (wider only if an entry falls outside).
+const BW_START = { t: new Date(2026, 11, 1).getTime(), lb: 210 };
+const BW_GOAL0 = { lb: 198, date: '2027-02-23' };   // 1 lb a week for 12 weeks
+const bwOk = v => Number.isFinite(v) && v >= 50 && v <= 700;
+function validBW(a) { return (Array.isArray(a) ? a : []).filter(x => x && Number.isFinite(+x.t) && bwOk(+x.lb)).map(x => ({ t: +x.t, lb: Math.round(+x.lb * 10) / 10 })).sort((a, b) => a.t - b.t).slice(-5000); }
+function validBWGoal(g) { return g && bwOk(+g.lb) && /^\d{4}-\d{2}-\d{2}$/.test(g.date || '') && dateOf(g.date) > BW_START.t ? { lb: Math.round(+g.lb * 10) / 10, date: g.date } : null; }
+function dateOf(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); }
+function goalAt(t) {   // the goal line's weight at time t (null before the start)
+  const g = S.bwGoal, t1 = dateOf(g.date);
+  if (t < BW_START.t) return null;
+  return t >= t1 ? g.lb : BW_START.lb + (g.lb - BW_START.lb) * (t - BW_START.t) / (t1 - BW_START.t);
+}
+const fmtLb = v => (Math.round(v * 10) / 10).toFixed(1);
+const fmtMD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+async function logBW() {
+  const i = $('#bwIn'); if (!i) return;
+  const v = parseFloat(i.value);
+  if (!bwOk(v)) { toast('Enter a weight in lb'); i.focus(); return; }
+  S.bw.push({ t: Date.now(), lb: Math.round(v * 10) / 10 }); S.bw.sort((a, b) => a.t - b.t);
+  await setMeta('bw', S.bw);
+  const g = goalAt(Date.now());
+  toast(`Logged ${fmtLb(v)} lb${g != null ? ` · goal today ${fmtLb(g)}` : ''}`);
+  renderWeight();
+}
+function bwChartSVG() {
+  const W = 340, H = 210, L = 36, R = 10, T = 12, B = 26, pw = W - L - R, ph = H - T - B;
+  const day = 864e5, t1 = startOfToday() + day, t0 = t1 - 30 * day;   // the last 30 days, today included
+  const inWin = S.bw.filter(x => x.t >= t0 && x.t < t1);
+  let yMax = BW_START.lb + 1, yMin = S.bwGoal.lb - 1;
+  if (yMin >= yMax) yMin = yMax - 2;
+  for (const x of inWin) { if (x.lb > yMax) yMax = Math.ceil(x.lb + 0.5); if (x.lb < yMin) yMin = Math.floor(x.lb - 0.5); }
+  const X = t => L + (t - t0) / (t1 - t0) * pw, Y = v => T + (yMax - v) / (yMax - yMin) * ph;
+  const step = yMax - yMin > 24 ? 5 : yMax - yMin > 12 ? 2 : 1;
+  let g = '';
+  for (let v = Math.ceil(yMin / step) * step; v <= yMax + 1e-9; v += step)
+    g += `<line class="bwgrid" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="bwax" x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`;
+  for (let k = 0; k <= 28; k += 7) { const t = startOfToday() - k * day, x = X(t + day / 2);
+    g += `<line class="bwtick" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${T + ph}" y2="${T + ph + 4}"/><text class="bwax" x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${k ? esc(fmtMD(t)) : 'Today'}</text>`; }
+  // goal line: from the start (or the window's left edge) to the goal date, then flat
+  const ga = Math.max(t0, BW_START.t), gd = dateOf(S.bwGoal.date), pts = [];
+  if (ga < t1) { pts.push([ga, goalAt(ga)]); if (gd > ga && gd < t1) pts.push([gd, S.bwGoal.lb]); pts.push([t1, goalAt(t1)]); }
+  if (pts.length) g += `<polyline class="bwgoal" points="${pts.map(([t, v]) => X(t).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/>`;
+  if (BW_START.t >= t0 && BW_START.t < t1) g += `<circle class="bwstart" cx="${X(BW_START.t).toFixed(1)}" cy="${Y(BW_START.lb).toFixed(1)}" r="3"/>`;
+  g += `<line class="bwaxis" x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}"/>`;
+  for (const x of inWin) { const cx = X(x.t).toFixed(1), cy = Y(x.lb).toFixed(1);
+    g += `<circle class="bwdot" cx="${cx}" cy="${cy}" r="4.5"/><circle class="bwhit" data-bw="${x.t}" cx="${cx}" cy="${cy}" r="13"><title>${esc(fmtMD(x.t))}: ${fmtLb(x.lb)} lb</title></circle>`; }
+  return `<svg class="bwchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body weight, last 30 days: ${inWin.length} entries against the goal line">${g}</svg>`;
+}
+function renderWeight() {
+  S.bw.sort((a, b) => a.t - b.t);
+  const v = $('#v-weight'), now = Date.now(), last = S.bw[S.bw.length - 1], gNow = goalAt(now), G = S.bwGoal;
+  const weeks = (dateOf(G.date) - BW_START.t) / (7 * 864e5), rate = (BW_START.lb - G.lb) / weeks;
+  const status = [gNow != null ? `Goal today: <b class="num">${fmtLb(gNow)}</b> lb` : `The goal line starts ${esc(fmtMD(BW_START.t))}`,
+    last ? `last: <b class="num">${fmtLb(last.lb)}</b> (${esc(fmtMD(last.t))})${goalAt(last.t) != null ? ` <span class="${last.lb <= goalAt(last.t) ? 'bwok' : 'bwwarn'}">${last.lb - goalAt(last.t) > 0 ? '+' : ''}${fmtLb(last.lb - (goalAt(last.t) ?? last.lb))} vs goal</span>` : ''}` : 'no entries yet'].join(' · ');
+  const rows = S.bw.slice().reverse().slice(0, 60).map(x => `<div class="bwrow"><span class="muted">${esc(new Date(x.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><b class="num">${fmtLb(x.lb)} lb</b><button type="button" class="x" data-a="bwdel" data-t="${x.t}" aria-label="Delete this entry">×</button></div>`).join('');
+  v.innerHTML = `
+    <div class="card sec">
+      <div class="bwin"><label class="fld">Weight now (lb)<input id="bwIn" type="number" inputmode="decimal" step="0.1" min="50" max="700" placeholder="${last ? fmtLb(last.lb) : '210.0'}"></label><button type="button" class="btn primary" data-a="bwlog">Log</button></div>
+      <p class="muted sm" style="margin:8px 0 0">${status}</p>
+    </div>
+    <div class="card sec">
+      <div class="bwleg"><span><i class="lg-goal"></i>Goal</span><span><i class="lg-dot"></i>Logged</span><span class="muted">lb · last 30 days</span></div>
+      ${bwChartSVG()}
+      <p class="muted sm" id="bwTip" style="margin:2px 0 10px">Tap a dot to see its value.</p>
+      <div class="row2"><label class="fld">Goal weight (lb)<input id="bwGoalLb" type="number" inputmode="decimal" step="0.5" min="50" max="700" value="${G.lb}"></label>
+        <label class="fld">Goal date<input id="bwGoalDate" type="date" value="${G.date}"></label></div>
+      <p class="muted sm" style="margin:8px 0 0">From ${esc(fmtMD(BW_START.t))}, 2026 at ${BW_START.lb} lb: ${fmtLb(Math.abs(rate))} lb a week ${rate >= 0 ? 'down' : 'up'} for ${fmtW(Math.round(weeks * 10) / 10)} weeks.</p>
+    </div>
+    <div class="card sec"><h3>Entries</h3>${rows || '<p class="muted sm">None yet.</p>'}</div>`;
+  v.querySelector('.bwchart').addEventListener('click', e => {
+    const c = e.target.closest('[data-bw]'); if (!c) return;
+    const x = S.bw.find(y => y.t === +c.dataset.bw); if (!x) return;
+    const gg = goalAt(x.t);
+    $('#bwTip').innerHTML = `${esc(new Date(x.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}: <b class="num">${fmtLb(x.lb)} lb</b>${gg != null ? ` · goal ${fmtLb(gg)} (${x.lb - gg > 0 ? '+' : ''}${fmtLb(x.lb - gg)})` : ''}`;
+  });
+}
 function render(anim) {
-  for (const k of ['workout', 'log', 'goals', 'plan', 'data']) $('#v-' + k).hidden = k !== S.view;
+  for (const k of ['workout', 'log', 'weight', 'goals', 'plan', 'data']) $('#v-' + k).hidden = k !== S.view;
   if (S.view === 'workout') renderWorkout(anim);
   else if (S.view === 'log') renderLog();
+  else if (S.view === 'weight') renderWeight();
   else if (S.view === 'goals') renderGoals();
   else if (S.view === 'plan') renderPlan();
   else renderData();
@@ -1648,6 +1736,8 @@ function wire() {
       case 'persist': try { const ok = await navigator.storage.persist(); toast(ok ? 'Storage is protected' : 'Firefox didn\'t allow it. Keep exporting backups.'); } catch (err) { toast('Not supported here'); } renderData(); break;
       case 'update': installUpdate(); break;
       case 'checkupd': checkUpdate(); break;
+      case 'bwlog': logBW(); break;
+      case 'bwdel': { const t = +a.dataset.t; S.bw = S.bw.filter(x => x.t !== t); setMeta('bw', S.bw); renderWeight(); toast('Entry deleted'); break; }
       case 'testbeep': { audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; if (!was) toast('The beep is switched off'); break; }
     }
   });
@@ -1669,10 +1759,16 @@ function wire() {
     if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; }
     if (t.id === 'inR') { const v = parseInt(t.value, 10); inputsFor(it).r = Number.isFinite(v) ? v : 0; }
   });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'bwIn') { e.preventDefault(); logBW(); } });
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }
     if (t.id === 'soundOn') { S.sound = t.checked; setMeta('sound', S.sound); if (S.sound) { audioUnlock(); beep(); } else restAudioStop(); return; }
+    if (t.id === 'bwGoalLb' || t.id === 'bwGoalDate') {
+      const g = validBWGoal({ lb: parseFloat($('#bwGoalLb').value), date: $('#bwGoalDate').value });
+      if (!g) { toast('Goal needs a weight in lb and a date after Dec 1, 2026'); renderWeight(); return; }
+      S.bwGoal = g; setMeta('bwGoal', g); renderWeight(); return;
+    }
     if (t.id === 'bgBeep') { S.bgBeep = t.checked; setMeta('bgBeep', S.bgBeep); if (!S.bgBeep) restAudioStop(); return; }
     if (t.id === 'beepVol') { setMeta('beepVol', S.beepVol); audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; return; }   // preview on release
     if (t.id === 'gainVol' || t.id === 'ballMm') {

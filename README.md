@@ -38,6 +38,11 @@ in a browser). Why the app picked the current block is shown at the top of the p
   beep plays only while the app is open. *Also beep with the app in the background* (off by default) bakes the tones into a sound
   file that starts with the Log tap and plays as media, so they sound with the app minimized or the screen locked; Android treats it
   as music and pauses other music apps for the whole rest. Pausing it from the phone's media controls, or skipping the rest, cancels it.
+- **Weight** (menu): log your scale weight at the top (Enter or Log). The chart shows the last 30 days: your entries as dots and a
+  dashed goal line from the fixed start (Dec 1, 2026 at 210 lb) to the goal weight and date set under it (default 198 lb on Feb 23,
+  2027: 1 lb a week for 12 weeks), flat after the goal date. The y-axis runs from 1 lb above the start to 1 lb below the goal,
+  widening only if an entry in view falls outside. Tap a dot for its value; entries are listed below with a delete button, and they
+  go into backups (body-weight.json).
 - **Muscle jar** (under the counter): today's estimated muscle from sets to failure, in cm³, and the balls it earns.
   An orange dot means some sets aren't in the jar yet; tap it to tick sets off (one by one or all at once), today's and any earlier ones left over.
 - **Log**: every set, editable, with each set's muscle estimate (✓ once it's in the jar). The editor's To failure checkbox switches a set between the two.

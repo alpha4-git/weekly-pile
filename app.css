@@ -374,3 +374,24 @@ ol.cues li{font-size:14px}
 .menu[hidden]{display:none}
 .menu button{text-align:left;border:0;background:transparent;color:var(--ink);font-weight:600;font-size:15.5px;padding:12px 14px;border-radius:7px}
 .menu button[aria-current="page"]{color:var(--acc);background:var(--chip)}
+/* 1.18: body weight */
+.bwin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.bwin .btn{padding:12px 20px;font-size:16px}
+.bwchart{display:block;width:100%;height:auto;margin-top:6px;touch-action:manipulation}
+.bwgrid{stroke:var(--line);stroke-width:1}
+.bwaxis{stroke:var(--muted);stroke-width:1}
+.bwtick{stroke:var(--muted);stroke-width:1}
+.bwax{fill:var(--muted);font:500 10.5px var(--f-body)}
+.bwgoal{fill:none;stroke:var(--muted);stroke-width:2;stroke-dasharray:6 4;stroke-linejoin:round}
+.bwstart{fill:var(--muted)}
+.bwdot{fill:var(--acc);stroke:var(--card);stroke-width:2}
+.bwhit{fill:transparent;cursor:pointer}
+.bwleg{display:flex;gap:14px;align-items:center;font-size:12.5px;font-weight:600;color:var(--ink)}
+.bwleg span{display:flex;align-items:center;gap:6px}
+.bwleg .muted{margin-left:auto;font-weight:500}
+.bwleg .lg-goal{display:inline-block;width:18px;border-top:2px dashed var(--muted)}
+.bwleg .lg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.bwrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.bwrow .x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px}
+.bwok{color:var(--ok)}
+.bwwarn{color:var(--warn)}
