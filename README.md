@@ -20,6 +20,8 @@ The app opens on **Workout**. Tap the logo (top left) for the menu, which switch
 today's group blocks (Push · Pull & abs · Legs); on those views the row shows the view's name and a ‹ back to Workout. The Workout page is
 laid out so the log buttons sit above the bottom bar without scrolling on screens about 660 px tall or more (CSS pixels; most phones
 in a browser). Why the app picked the current block is shown at the top of the priorities list (tap the middle of the bottom bar).
+The app logs the last exercise page viewed and when it switched to it; if the app loads (reopened, reloaded or updated) within
+15 minutes of that, it opens on that page.
 
 - **Workout**: today's blocks on top (Push · Pull & abs · Legs; see *Sessions*), then one page per muscle in the current block that
   still needs sets today, starting with the muscle that most needs a set. Each page shows the best exercise

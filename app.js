@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.20.0';
+const APP_VERSION = '1.20.1';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -1147,9 +1147,10 @@ function renderWorkout(anim) {
   page.className = 'page';
   if (!S.plan) { page.innerHTML = S.loading ? '<div class="card empty">Loading the plan and exercise library from the site…</div>' : onboardingHTML(); return; }
   S.rank = rank(); S.prio = priorities();
-  const slot = currentSlot();
+  let slot = currentSlot();
+  if (!slot && S.slot && S.prio.length && S.prio[0].m !== S.slot) { S.slot = null; slot = currentSlot(); }   // a logged muscle that no longer exists
   if (!slot) { S.cur = null; page.innerHTML = '<div class="card empty">Nothing to suggest: every target is met, or the Plan tab\'s filters leave no exercises.</div>'; return; }
-  S.cur = slot.ex.id;
+  S.cur = slot.ex.id; notePlace();
   renderDetail(slot, anim);
   prefetchPhotos(S.prio.flatMap(x => [x.ex, ...x.alts.slice(0, 1)]));
   if (anim && !matchMedia('(prefers-reduced-motion: reduce)').matches) { void page.offsetWidth; page.classList.add(anim); }
@@ -1856,12 +1857,32 @@ function wire() {
   });
 }
 
+// ---------------------------------------------------------------- last exercise viewed
+// The Workout page logs which muscle and exercise it shows and when it switched to them. If the app loads (reopened, reloaded
+// or updated) within PLACE_MS of that switch, it opens on the same page.
+const PLACE_KEY = 'muscleJar.place', PLACE_MS = 15 * 60e3;
+let place = null;
+function notePlace() {
+  if (place && place.m === S.slot && place.ex === S.cur) return;
+  place = { m: S.slot, ex: S.cur, t: Date.now() };
+  try { localStorage.setItem(PLACE_KEY, JSON.stringify(place)); } catch (e) { /* storage off: nothing kept */ }
+}
+function loadPlace() {
+  let p = null; try { p = JSON.parse(localStorage.getItem(PLACE_KEY)); } catch (e) { return; }
+  if (!p || typeof p.m !== 'string' || !ID_RE.test(p.m) || !Number.isFinite(p.t)) return;
+  const age = Date.now() - p.t; if (age < 0 || age > PLACE_MS) return;
+  S.slot = p.m; place = p;   // keeps the original time, so reloading doesn't extend the window
+  const e = typeof p.ex === 'string' && S.ex.get(p.ex);
+  if (e && e.credit[p.m] >= 1 && inPool(e) && S.picks[p.m] !== e.id) setPick(p.m, e.id);
+}
+
 // ---------------------------------------------------------------- boot
 async function boot() {
   wire();
   try { await loadAll(); }
   catch (err) { $('#page').innerHTML = `<div class="card">Couldn't open the app's storage: ${esc(err.message)}. Private browsing blocks it.</div>`; return; }
   try { await backfillJar(); } catch (err) { console.warn('jar backfill', err); }
+  loadPlace();
   render();
   tickRest();
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S.view === 'goals') renderGoals(); }, 200); });
