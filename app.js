@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.19.0';
+const APP_VERSION = '1.19.1';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -1532,6 +1532,18 @@ function goalAt(t) {   // the goal line's weight at time t (null before the star
 }
 const fmtLb = v => (Math.round(v * 10) / 10).toFixed(1);
 const fmtMD = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const localInput = t => { const d = new Date(t); return `${dayKey(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };   // for a datetime-local box
+async function saveBW(t0) {
+  const lb = parseFloat($('#bwEdLb').value), tv = $('#bwEdT').value, t = tv ? new Date(tv).getTime() : NaN;
+  if (!bwOk(lb)) { toast('Enter a weight in lb'); return; }
+  if (!Number.isFinite(t)) { toast('Enter a date and time'); return; }
+  const old = S.bw.find(x => x.t === t0); if (!old) return;
+  let nt = Math.abs(t - t0) < 60000 ? t0 : t;   // an unchanged minute keeps the original time
+  while (S.bw.some(x => x !== old && x.t === nt)) nt++;
+  old.t = nt; old.lb = Math.round(lb * 10) / 10;
+  S.bw.sort((a, b) => a.t - b.t); S.bwEdit = null;
+  await setMeta('bw', S.bw); renderWeight(); toast('Entry updated');
+}
 async function logBW() {
   const i = $('#bwIn'); if (!i) return;
   const v = parseFloat(i.value);
@@ -1572,7 +1584,10 @@ function renderWeight() {
   const weeks = (dateOf(G.date) - BW_START.t) / (7 * 864e5), rate = (BW_START.lb - G.lb) / weeks;
   const status = [gNow != null ? `Goal today: <b class="num">${fmtLb(gNow)}</b> lb` : `The goal line starts ${esc(fmtMD(BW_START.t))}`,
     last ? `last: <b class="num">${fmtLb(last.lb)}</b> (${esc(fmtMD(last.t))})${goalAt(last.t) != null ? ` <span class="${last.lb <= goalAt(last.t) ? 'bwok' : 'bwwarn'}">${last.lb - goalAt(last.t) > 0 ? '+' : ''}${fmtLb(last.lb - (goalAt(last.t) ?? last.lb))} vs goal</span>` : ''}` : 'no entries yet'].join(' · ');
-  const rows = S.bw.slice().reverse().slice(0, 60).map(x => `<div class="bwrow"><span class="muted">${esc(new Date(x.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><b class="num">${fmtLb(x.lb)} lb</b><button type="button" class="x" data-a="bwdel" data-t="${x.t}" aria-label="Delete this entry">×</button></div>`).join('');
+  const rows = S.bw.slice().reverse().slice(0, 60).map(x => S.bwEdit === x.t
+    ? `<div class="bwrow bwed"><input id="bwEdT" type="datetime-local" value="${localInput(x.t)}" aria-label="Date and time"><input id="bwEdLb" type="number" inputmode="decimal" step="0.1" min="50" max="700" value="${fmtLb(x.lb)}" aria-label="Weight in lb">`
+      + `<button type="button" class="btn primary" data-a="bwsave" data-t="${x.t}">Save</button><button type="button" class="btn" data-a="bwcancel">Cancel</button></div>`
+    : `<div class="bwrow"><button type="button" class="bwtap" data-a="bwedit" data-t="${x.t}" aria-label="Edit this entry"><span class="muted">${esc(new Date(x.t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</span><b class="num">${fmtLb(x.lb)} lb</b></button><button type="button" class="x" data-a="bwdel" data-t="${x.t}" aria-label="Delete this entry">×</button></div>`).join('');
   v.innerHTML = `
     <div class="card sec">
       <div class="bwin"><label class="fld">Weight now (lb)<input id="bwIn" type="number" inputmode="decimal" step="0.1" min="50" max="700" placeholder="${last ? fmtLb(last.lb) : '210.0'}"></label><button type="button" class="btn primary" data-a="bwlog">Log</button></div>
@@ -1586,7 +1601,7 @@ function renderWeight() {
         <label class="fld">Goal date<input id="bwGoalDate" type="date" value="${G.date}"></label></div>
       <p class="muted sm" style="margin:8px 0 0">From ${esc(fmtMD(BW_START.t))}, 2026 at ${BW_START.lb} lb: ${fmtLb(Math.abs(rate))} lb a week ${rate >= 0 ? 'down' : 'up'} for ${fmtW(Math.round(weeks * 10) / 10)} weeks.</p>
     </div>
-    <div class="card sec"><h3>Entries</h3>${rows || '<p class="muted sm">None yet.</p>'}</div>`;
+    <div class="card sec"><h3>Entries</h3>${rows ? '<p class="muted sm" style="margin:0 0 4px">Tap an entry to change it.</p>' + rows : '<p class="muted sm">None yet.</p>'}</div>`;
   v.querySelector('.bwchart').addEventListener('click', e => {
     const c = e.target.closest('[data-bw]'); if (!c) return;
     const x = S.bw.find(y => y.t === +c.dataset.bw); if (!x) return;
@@ -1748,6 +1763,9 @@ function wire() {
       case 'update': installUpdate(); break;
       case 'checkupd': checkUpdate(); break;
       case 'bwlog': logBW(); break;
+      case 'bwedit': S.bwEdit = +a.dataset.t; renderWeight(); { const i = $('#bwEdLb'); if (i) { i.focus(); i.select(); } } break;
+      case 'bwsave': saveBW(+a.dataset.t); break;
+      case 'bwcancel': S.bwEdit = null; renderWeight(); break;
       case 'bwdel': { const t = +a.dataset.t; S.bw = S.bw.filter(x => x.t !== t); setMeta('bw', S.bw); renderWeight(); toast('Entry deleted'); break; }
       case 'testbeep': { audioUnlock(); const was = S.sound; S.sound = true; beep(); S.sound = was; if (!was) toast('The beep is switched off'); break; }
     }
@@ -1770,7 +1788,10 @@ function wire() {
     if (t.id === 'inW') { const v = parseFloat(t.value); inputsFor(it).w = Number.isFinite(v) ? v : 0; }
     if (t.id === 'inR') { const v = parseInt(t.value, 10); inputsFor(it).r = Number.isFinite(v) ? v : 0; }
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'bwIn') { e.preventDefault(); logBW(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'bwIn') { e.preventDefault(); logBW(); }
+    if (e.key === 'Enter' && (e.target.id === 'bwEdLb' || e.target.id === 'bwEdT')) { e.preventDefault(); const b = $('[data-a="bwsave"]'); if (b) saveBW(+b.dataset.t); }
+  });
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset.tgt || t.dataset.foc) { refreshEstimate(); return; }

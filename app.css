@@ -393,5 +393,9 @@ ol.cues li{font-size:14px}
 .bwleg .lg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc)}
 .bwrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .bwrow .x{border:0;background:transparent;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px}
+.bwrow{grid-template-columns:1fr auto}
+.bwtap{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:4px 0;color:var(--ink);font-size:14px;text-align:left;min-width:0}
+.bwed{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+.bwed input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px;font-size:16px;color:var(--ink);min-width:0;width:100%}
 .bwok{color:var(--ok)}
 .bwwarn{color:var(--warn)}
