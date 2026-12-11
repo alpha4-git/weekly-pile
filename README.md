@@ -34,6 +34,8 @@ in a browser). Why the app picked the current block is shown at the top of the p
   a set feeling out a new weight, or a set learning the form. Every set counts toward the set targets (DY / WK / MO counter, Goals, the
   ranking and the session shares); only sets to failure earn muscle in the jar. Sets not to failure show muted, marked "Not to failure",
   and are skipped when picking the next session's starting weight and weight hints.
+- **Machine settings**: under each exercise's name, *+ Machine settings* (or the saved note) opens a short text box for seat,
+  pad or pin positions (up to 80 characters; Enter or Save). Clearing it removes the note. Notes go into backups.
 - **Rep range and starting weight**: every exercise uses 7–14 reps (timed holds keep their own seconds). The weight box starts at
   the heaviest weight you've ever logged for 8 or more reps on that exercise, its **8RM** (shown with the other PRs, and starred
   "8RM PR" in the log when you beat it), with that set's reps;

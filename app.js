@@ -1,7 +1,7 @@
 /* Muscle Jar (formerly Weekly Pile) core. All data lives in this browser's IndexedDB on the phone:
    exercises (library add-ons), plans (ordered set lists), logs (one record per set), meta (settings). */
 'use strict';
-const APP_VERSION = '1.19.1';
+const APP_VERSION = '1.20.0';
 
 // ---------------------------------------------------------------- utilities
 const $ = s => document.querySelector(s);
@@ -249,6 +249,7 @@ async function loadAll() {
   S.sound = m.sound !== false;
   S.bw = validBW(m.bw);
   S.bwGoal = validBWGoal(m.bwGoal) || { ...BW_GOAL0 };
+  S.notes = validNotes(m.notes);   // machine settings per exercise: seat, pad and pin positions
   S.bgBeep = m.bgBeep === true;   // off by default: on Android the background sound file takes audio focus and pauses your music
   S.dyDays = DY_OPTS.includes(m.dyDays) ? m.dyDays : 1;
   S.spw = SPW_OPTS.includes(m.spw) ? m.spw : 5;
@@ -464,7 +465,7 @@ function classify(entries) {
         ramp: [0.5, 0.75, 1].includes(o.ramp) ? o.ramp : null, currentPlan: str(o.currentPlan, 60), dyDays: DY_OPTS.includes(o.dyDays) ? o.dyDays : null, spw: SPW_OPTS.includes(o.spw) ? o.spw : null,
         beepVol: volOk(o.beepVol) ? o.beepVol : null, bgBeep: typeof o.bgBeep === 'boolean' ? o.bgBeep : null, ballMm: ballOk(+o.ballMm) ? +o.ballMm : null, gainVol: rateOk(+o.gainVol) ? +o.gainVol : null,
         targets: o.targets ? muscleMap(o.targets, 0, 400) : null, focus: o.focus ? muscleMap(o.focus, 0, 1) : null,
-        pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null,
+        pool: o.pool ? validPool(o.pool) : null, hidden: Array.isArray(o.hidden) ? validHidden(o.hidden) : null, notes: o.notes ? validNotes(o.notes) : null,
       }; break;
       case 'bundle':
         for (const x of [...(o.exercises || []), ...(o.plans || (o.plan ? [o.plan] : [])), ...(o.logs || [])]) {
@@ -523,6 +524,7 @@ async function applyImport(got, { makeCurrent = true } = {}) {
     if (st.focus) { S.focus = st.focus; await setMeta('focus', S.focus); }
     if (st.pool) { S.pool = st.pool; await setMeta('pool', S.pool); }
     if (st.hidden) { S.hidden = new Set(st.hidden); await setMeta('hidden', [...S.hidden]); }
+    if (st.notes) { S.notes = { ...S.notes, ...st.notes }; await setMeta('notes', S.notes); }
   }
   changed();
   return sum;
@@ -593,7 +595,7 @@ function exportAll() {
   }
   files.push({ name: dir + 'body-weight.json', data: j({ type: 'bodyweight', schema: 1, entries: S.bw, goal: S.bwGoal }) });
   files.push({ name: dir + 'settings.json', data: j({ type: 'settings', schema: 2, ramp: S.ramp, dyDays: S.dyDays, spw: S.spw, beepVol: S.beepVol, bgBeep: S.bgBeep, ballMm: S.ballMm, gainVol: S.gainVol, currentPlan: S.plan ? S.plan.id : '', targets: S.targets, focus: S.focus,
-    pool: S.pool, hidden: [...S.hidden], exported: new Date().toISOString(), app: APP_VERSION }) });
+    pool: S.pool, hidden: [...S.hidden], notes: S.notes, exported: new Date().toISOString(), app: APP_VERSION }) });
   download(zipStore(files), `muscle-jar-${stamp}.zip`);
   toast(`Exported ${S.logs.length} set${S.logs.length === 1 ? '' : 's'}, ${S.ex.size} exercises`);
 }
@@ -620,6 +622,21 @@ function inputsFor(it) {
 }
 // PRs per exercise: heaviest weight, and 8RM (heaviest weight done for 8 or more reps).
 // A set is flagged only when it beats an earlier set, so the first set of an exercise is the baseline.
+// Machine settings: one short note per exercise (seat height, pad, pin), shown under the exercise name; tap to change it.
+const NOTE_MAX = 80;
+function validNotes(o) { const r = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (ID_RE.test(k) && typeof v === 'string' && v.trim()) r[k] = v.trim().slice(0, NOTE_MAX); return r; }
+function setupHTML(e) {
+  const n = S.notes[e.id] || '';
+  if (S.noteEdit === e.id) return `<div class="setup ed"><input id="noteIn" type="text" maxlength="${NOTE_MAX}" value="${esc(n)}" placeholder="e.g. seat 4, back pad 2" aria-label="Machine settings" enterkeyhint="done"><button type="button" class="btn primary" data-a="notesave">Save</button></div>`;
+  return n ? `<button type="button" class="setup" data-a="noteedit" aria-label="Machine settings: ${esc(n)}. Tap to change."><span class="k">Setup</span> ${esc(n)}</button>`
+    : '<button type="button" class="setup add" data-a="noteedit">+ Machine settings</button>';
+}
+async function saveNote() {
+  const i = $('#noteIn'); if (!i || !S.cur) return;
+  const v = i.value.trim().slice(0, NOTE_MAX);
+  if (v) S.notes[S.cur] = v; else delete S.notes[S.cur];
+  S.noteEdit = null; await setMeta('notes', S.notes); renderWorkout();
+}
 function prScan() {
   const best = new Map(), flags = new Map();
   for (const l of S.logs) {
@@ -1199,7 +1216,7 @@ function renderDetail(slot, anim) {
       <div class="slot"><div class="sh"><span class="sm2">${esc(muscleName(m))}</span><span class="sl">${pos === 0 ? 'Top priority' : pos > 0 ? `Priority ${pos + 1}` : doneToday ? 'Today\'s share done' : ms && ms.open > 0.001 ? 'Not in this block' : 'On target'}</span></div><span class="sw muted">${esc(why)}</span>${partsHTML(slot.parts)}</div>
       <div class="pos"><span>${esc(e.variant || '')}</span><span>${esc(e.equipment)}</span></div>
       <div class="chead">
-        <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div></div>
+        <div><h2>${esc(e.name)}</h2><div class="meta">${it.lo}–${it.hi} ${e.timed ? 'seconds' : 'reps'}${e.perSide ? ' per side' : ''} · rest ${fmtClock(restSecs(it) * 1000)}</div>${setupHTML(e)}</div>
         <div class="count num">${todayN}<small>today</small></div>
       </div>
       ${e.reviewed ? '' : '<div class="nrbox"><b>Not reviewed.</b> From the free-exercise-db, not checked like the core exercises. Watch the form video before going heavy.</div>'}
@@ -1763,6 +1780,8 @@ function wire() {
       case 'update': installUpdate(); break;
       case 'checkupd': checkUpdate(); break;
       case 'bwlog': logBW(); break;
+      case 'noteedit': if (S.cur) { S.noteEdit = S.cur; renderWorkout(); const i = $('#noteIn'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } break;
+      case 'notesave': saveNote(); break;
       case 'bwedit': S.bwEdit = +a.dataset.t; renderWeight(); { const i = $('#bwEdLb'); if (i) { i.focus(); i.select(); } } break;
       case 'bwsave': saveBW(+a.dataset.t); break;
       case 'bwcancel': S.bwEdit = null; renderWeight(); break;
@@ -1790,6 +1809,7 @@ function wire() {
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'bwIn') { e.preventDefault(); logBW(); }
+    if (e.target.id === 'noteIn') { if (e.key === 'Enter') { e.preventDefault(); saveNote(); } else if (e.key === 'Escape') { S.noteEdit = null; renderWorkout(); } }
     if (e.key === 'Enter' && (e.target.id === 'bwEdLb' || e.target.id === 'bwEdT')) { e.preventDefault(); const b = $('[data-a="bwsave"]'); if (b) saveBW(+b.dataset.t); }
   });
   document.addEventListener('change', e => {

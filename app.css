@@ -399,3 +399,10 @@ ol.cues li{font-size:14px}
 .bwed input{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px;font-size:16px;color:var(--ink);min-width:0;width:100%}
 .bwok{color:var(--ok)}
 .bwwarn{color:var(--warn)}
+/* 1.20: machine settings note */
+.setup{display:block;margin-top:3px;border:0;background:transparent;padding:0;line-height:1.3;text-align:left;font-size:13px;color:var(--ink);font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.setup .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-right:4px}
+.setup.add{color:var(--muted);font-weight:500;font-size:12.5px}
+.setup.ed{display:flex;gap:6px;align-items:center}
+.setup.ed input{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px;font-size:16px;color:var(--ink)}
+.setup.ed .btn{padding:8px 12px}
